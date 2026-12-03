@@ -106,8 +106,6 @@ class SystemOneRouter:
             except Exception:
                 model_status = "UNREGISTERED"
 
-        clinical_use_authorized = model_status == "CLINICALLY_APPROVED" and not routing_result.abstained
-
         latency_ms = int((datetime.now(timezone.utc) - started).total_seconds() * 1000)
 
         return SystemOneDecision(
@@ -124,7 +122,7 @@ class SystemOneRouter:
             evidence_used=[fact.source_id for fact in request.facts],
             missing_required_metrics=missing_for_indication,
             human_review_required=True,
-            clinical_use_authorized=clinical_use_authorized,
+            clinical_use_authorized=False,
             latency_ms=latency_ms,
         )
 

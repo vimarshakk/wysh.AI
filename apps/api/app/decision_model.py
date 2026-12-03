@@ -147,7 +147,15 @@ class SystemOneDecisionModel:
             latest = name_to_value.get(f"{metric}_latest", 0.0)
             review_threshold = rule.get("review_if_ge") or rule.get("review_if_le")
             escalate_threshold = rule.get("escalate_if_ge") or rule.get("escalate_if_le")
-            if "review_if_ge" in rule and latest >= review_threshold:
+            if "escalate_if_ge" in rule and latest >= escalate_threshold:
+                selected = "escalate"
+                max_severity = max(max_severity, 1.0)
+                reasons.append(f"{metric} latest {latest} >= escalation threshold {escalate_threshold}")
+            elif "escalate_if_le" in rule and latest <= escalate_threshold:
+                selected = "escalate"
+                max_severity = max(max_severity, 1.0)
+                reasons.append(f"{metric} latest {latest} <= escalation threshold {escalate_threshold}")
+            elif "review_if_ge" in rule and latest >= review_threshold:
                 selected = "escalate"
                 max_severity = max(max_severity, 0.9)
                 reasons.append(f"{metric} latest {latest} >= review threshold {review_threshold}")
@@ -155,14 +163,6 @@ class SystemOneDecisionModel:
                 selected = "escalate"
                 max_severity = max(max_severity, 0.9)
                 reasons.append(f"{metric} latest {latest} <= review threshold {review_threshold}")
-            elif "escalate_if_ge" in rule and latest >= escalate_threshold:
-                selected = "escalate"
-                max_severity = max(max_severity, 1.0)
-                reasons.append(f"{metric} latest {latest} >= escalate threshold {escalate_threshold}")
-            elif "escalate_if_le" in rule and latest <= escalate_threshold:
-                selected = "escalate"
-                max_severity = max(max_severity, 1.0)
-                reasons.append(f"{metric} latest {latest} <= escalate threshold {escalate_threshold}")
             elif review_threshold is not None:
                 selected = "review_required"
                 max_severity = max(max_severity, 0.6)
