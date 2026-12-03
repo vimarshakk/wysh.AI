@@ -1,0 +1,82 @@
+{
+  "schema_version": "caio-acquisition-v1",
+  "default": "DENY_TRAINING_UNTIL_ASSET_RIGHTS_REVIEWED",
+  "datasets": [
+    {
+      "id": "nhanes-2017-2018",
+      "url": "https://wwwn.cdc.gov/nchs/nhanes/",
+      "tasks": [
+        "cross-sectional screening"
+      ],
+      "files": [
+        "DEMO_J",
+        "BMX_J",
+        "BPX_J",
+        "GHB_J",
+        "DIQ_J",
+        "BPQ_J",
+        "BIOPRO_J",
+        "ALB_CR_J"
+      ],
+      "status": "CANDIDATE",
+      "limitations": [
+        "US population",
+        "cross-sectional",
+        "exclude target-defining measurements from predictors",
+        "survey design required for population estimates"
+      ]
+    },
+    {
+      "id": "lidc-idri",
+      "url": "https://www.cancerimagingarchive.net/collection/lidc-idri/",
+      "tasks": [
+        "lung nodule detection",
+        "segmentation"
+      ],
+      "status": "CANDIDATE",
+      "license_candidate": "CC-BY-3.0"
+    },
+    {
+      "id": "totalsegmentator",
+      "url": "https://github.com/wasserth/TotalSegmentator",
+      "tasks": [
+        "anatomy segmentation"
+      ],
+      "status": "CANDIDATE",
+      "license_candidate": "CC-BY-4.0 dataset; checkpoint terms separate"
+    },
+    {
+      "id": "deeplesion",
+      "url": "https://github.com/rsummers11/CADLab/tree/master/DeepLesion",
+      "tasks": [
+        "lesion detection"
+      ],
+      "status": "RIGHTS_REVIEW_REQUIRED"
+    },
+    {
+      "id": "msd",
+      "url": "http://medicaldecathlon.com/",
+      "tasks": [
+        "segmentation"
+      ],
+      "status": "RIGHTS_REVIEW_REQUIRED",
+      "license_candidate": "CC-BY-SA-4.0"
+    },
+    {
+      "id": "mimic-iv",
+      "url": "https://physionet.org/content/mimiciv/",
+      "status": "CONTROLLED_ACCESS"
+    },
+    {
+      "id": "aikosh",
+      "url": "https://aikosh.indiaai.gov.in/",
+      "status": "DISCOVERY_REQUIRED"
+    },
+    {
+      "id": "kits23",
+      "url": "https://github.com/neheller/kits23",
+      "status": "NONCOMMERCIAL_QUARANTINE"
+    }
+  ],
+  "clinical_use_authorized": false
+}
