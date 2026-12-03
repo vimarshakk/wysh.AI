@@ -37,7 +37,7 @@ def train(path, output):
     v, t = next(GroupShuffleSplit(n_splits=1, test_size=.5, random_state=43).split(x.iloc[hold], y.iloc[hold], groups.iloc[hold]))
     val, test = hold[v], hold[t]
     sets = [set(groups.iloc[i]) for i in (fit, val, test)]
-    assert not (sets[0]&sets[1] or sets[0]&sets[2] or sets[1]&sets[2])
+    assert not (sets[0] & sets[1] or sets[0] & sets[2] or sets[1] & sets[2])
     prep = ColumnTransformer([
         ("numeric", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), NUM),
         ("categorical", make_pipeline(SimpleImputer(strategy="most_frequent"), OneHotEncoder(handle_unknown="ignore", sparse_output=False)), CAT)])
@@ -70,6 +70,7 @@ def train(path, output):
               "clinical_use_authorized":False, "status":"EXPERIMENTAL",
               "limitations":["Historical US encounters", "Not diabetes diagnosis", "No temporal or external validation", "Readmission capture incomplete outside source network"]}
     (output / "report.json").write_text(json.dumps(report,indent=2))
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
