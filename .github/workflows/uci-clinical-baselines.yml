@@ -1,0 +1,39 @@
+name: UCI renal and cardiac CPU research
+on:
+  pull_request:
+    paths:
+      - 'apps/api/scripts/train_uci_clinical_baselines.py'
+      - '.github/workflows/uci-clinical-baselines.yml'
+permissions:
+  contents: read
+jobs:
+  train:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas==2.2.3 scikit-learn==1.5.2 joblib==1.4.2 numpy==1.26.4 scipy==1.14.1
+      - name: Acquire UCI public data
+        run: |
+          curl -fLsS --max-time 60 --max-filesize 1000000 https://archive.ics.uci.edu/static/public/336/data.csv -o /tmp/renal.csv
+          curl -fLsS --max-time 60 --max-filesize 1000000 https://archive.ics.uci.edu/static/public/45/data.csv -o /tmp/cardiac.csv
+      - name: Train both experimental baselines
+        run: |
+          for task in renal cardiac; do
+            python apps/api/scripts/train_uci_clinical_baselines.py "$task" --data "/tmp/$task.csv" --output "/tmp/wysh-$task"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: renal-cardiac-experimental-checkpoints
+          path: |
+            /tmp/wysh-renal/
+            /tmp/wysh-cardiac/
+          if-no-files-found: error
+          retention-days: 7
