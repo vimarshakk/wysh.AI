@@ -1,3 +1,5 @@
+from app.auth import make_test_token
+from app.review_store import ReviewStore
 """End-to-end integration tests for the wysh.AI System One decision model.
 
 These tests exercise the full REST API through FastAPI's TestClient,
@@ -153,46 +155,49 @@ class TestClinicalDecisionRouter:
 
 
 class TestClinicalReview:
-    """Clinical review endpoint tests."""
+    """Authenticated review lifecycle with isolated persistence."""
 
-    def setup_method(self) -> None:
-        self.client = TestClient(create_app(Settings()))
+    def setup_method(self):
+        app = create_app(Settings(service_token_secret="review-secret"))
+        app.state.review_store.close()
+        app.state.review_store = ReviewStore(":memory:")
+        self.client = TestClient(app)
+        self.identity = {"tenant_id": "synthetic-review-tenant",
+                         "patient_id": "synthetic-review-patient"}
+        token = make_test_token(
+            "review-secret", issuer="wyshcare", audience="wysh-ai",
+            tenant_id=self.identity["tenant_id"], patient_ids=[self.identity["patient_id"]],
+            scopes=["clinical-review:read", "clinical-review:write"],
+            roles=["clinician"], subject="clinician-42",
+        )
+        self.headers = {"Authorization": f"Bearer {token}"}
 
-    def test_submit_clinical_review(self) -> None:
-        response = self.client.post("/v1/clinical-reviews", json={
-            "review_id": "review-001",
-            "model_id": "wysh.synthetic.diabetes.review.v1",
-            "decision": "APPROVE",
-            "rationale": "Clinical review confirms the decision.",
-            "confidence_in_decision": 0.95,
+    def create_review(self):
+        response = self.client.post("/v1/clinical-reviews", headers=self.headers, json={
+            **self.identity, "disease_id": "diabetes", "assessment_id": "assessment-1",
+            "assessment_input_hash": "a" * 64, "synthetic": True,
         })
         assert response.status_code == 201
-        data = response.json()
-        assert data["record_id"] == "review-001"
-        assert data["decision"] == "APPROVE"
-        assert data["human_review_required"] is True
-        assert data["clinical_use_authorized"] is False
+        return response.json()
 
-    def test_get_clinical_review(self) -> None:
-        # First create a review
-        create_resp = self.client.post("/v1/clinical-reviews", json={
-            "review_id": "review-get-001",
-            "model_id": "wysh.synthetic.diabetes.review.v1",
-            "decision": "APPROVE",
-            "rationale": "Clinical review confirms the decision.",
-            "confidence_in_decision": 0.95,
-        })
-        assert create_resp.status_code == 201
+    def test_submit_clinical_review(self):
+        data = self.create_review()
+        assert data["state"] == "DRAFT"
+        assert data["version"] == 1
+        assert data["events"][0]["action"] == "created"
 
-        # Then retrieve it
-        response = self.client.get("/v1/clinical-reviews/review-get-001")
+    def test_get_clinical_review(self):
+        created = self.create_review()
+        response = self.client.get(
+            f"/v1/clinical-reviews/{created['review_id']}",
+            params=self.identity, headers=self.headers,
+        )
         assert response.status_code == 200
-        data = response.json()
-        assert data["record_id"] == "review-get-001"
-        assert data["decision"] == "APPROVE"
+        assert response.json() == created
 
-    def test_get_nonexistent_review_returns_404(self) -> None:
-        response = self.client.get("/v1/clinical-reviews/nonexistent-review")
+    def test_get_nonexistent_review_returns_404(self):
+        response = self.client.get("/v1/clinical-reviews/nonexistent-review",
+                                   params=self.identity, headers=self.headers)
         assert response.status_code == 404
 
 
