@@ -51,6 +51,7 @@ def test_missing_evidence_stays_quarantined():
     ({"license": "CC0"}, "registered_license_match"),
     ({"version": "1.0.2"}, "registered_version_match"),
     ({"source_url": "http://physionet.org/content/ptb-xl/1.0.3/"}, "https_source_url"),
+    ({"source_url": "https://[invalid"}, "https_source_url"),
     ({"checksum_sha256": "not-a-sha"}, "valid_checksum_sha256"),
     ({"license_reviewed": "yes"}, "license_reviewed"),
     ({"research_protocol_id": "../escape"}, "valid_research_protocol_id"),
