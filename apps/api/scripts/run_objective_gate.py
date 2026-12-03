@@ -156,7 +156,12 @@ def main() -> int:
     output = ROOT / "artifacts/objective-gate/objective-gate.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"status": status, "output": str(output)}))
+    print(json.dumps({
+        "status": status,
+        "failed_checks": [item["check"] for item in checks if item["status"] == "FAIL"],
+        "boundary_checks": [item["check"] for item in checks if item["status"] == "BOUNDARY"],
+        "output": str(output),
+    }, sort_keys=True))
     return 0 if status != "FAIL" else 1
 
 
