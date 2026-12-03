@@ -14,6 +14,8 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupShuffleSplit
 from sklearn.metrics import roc_auc_score, average_precision_score, brier_score_loss
 import joblib
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.calibration import CalibratedClassifierCV
 
 NUM = ["time_in_hospital", "num_lab_procedures", "num_procedures", "num_medications",
        "number_outpatient", "number_emergency", "number_inpatient", "number_diagnoses"]
@@ -22,7 +24,7 @@ FEATURES = NUM + CAT
 
 def train(path, output):
     raw = path.read_bytes()
-    df = pd.read_csv(path, na_values=["?"])
+    df = pd.read_csv(path, na_values=["?"], low_memory=False)
     if df.encounter_id.duplicated().any() or df.patient_nbr.isna().any():
         raise ValueError("Invalid encounter or patient identity")
     if not set(df.readmitted.unique()) <= {"<30", ">30", "NO"}:
@@ -38,9 +40,17 @@ def train(path, output):
     assert not (sets[0]&sets[1] or sets[0]&sets[2] or sets[1]&sets[2])
     prep = ColumnTransformer([
         ("numeric", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), NUM),
-        ("categorical", make_pipeline(SimpleImputer(strategy="most_frequent"), OneHotEncoder(handle_unknown="ignore")), CAT)])
+        ("categorical", make_pipeline(SimpleImputer(strategy="most_frequent"), OneHotEncoder(handle_unknown="ignore", sparse_output=False)), CAT)])
     model = make_pipeline(prep, LogisticRegression(max_iter=500))
     model.fit(x.iloc[fit], y.iloc[fit])
+    from sklearn.base import clone
+    boosted = make_pipeline(clone(prep), HistGradientBoostingClassifier(max_iter=150, max_leaf_nodes=15, random_state=42))
+    boosted.fit(x.iloc[fit], y.iloc[fit])
+    candidates = {"logistic": model, "boosted": boosted}
+    validation_scores = {k: float(roc_auc_score(y.iloc[val], m.predict_proba(x.iloc[val])[:, 1])) for k, m in candidates.items()}
+    selected = max(validation_scores, key=validation_scores.get)
+    model = CalibratedClassifierCV(candidates[selected], method="sigmoid", cv="prefit")
+    model.fit(x.iloc[val], y.iloc[val])
     def evaluate(idx):
         p = model.predict_proba(x.iloc[idx])[:, 1]
         a = y.iloc[idx]
@@ -53,6 +63,8 @@ def train(path, output):
     report = {"dataset":"UCI-296", "doi":"10.24432/C5230J", "license":"CC-BY-4.0",
               "dataset_sha256":hashlib.sha256(raw).hexdigest(),
               "checkpoint_sha256":hashlib.sha256(checkpoint.read_bytes()).hexdigest(),
+              "selected_model":selected, "uncalibrated_validation_auroc":validation_scores,
+              "calibration":"sigmoid on validation partition", "validation_metrics_in_sample_for_calibration":True,
               "features":FEATURES, "patient_overlap":0, "train_n":len(fit),
               "validation":evaluate(val), "test":evaluate(test),
               "clinical_use_authorized":False, "status":"EXPERIMENTAL",
