@@ -10,7 +10,7 @@ def diameter_mm(a, b, spacing):
 
 def target_response(baseline, nadir, current):
     """Inputs are reviewed sums in mm; excludes new/non-target lesions."""
-    if not all(isfinite(x) and x >= 0 for x in (baseline,nadir,current)) or baseline <= 0 or nadir > min(baseline,current):
+    if not all(isfinite(x) and x >= 0 for x in (baseline,nadir,current)) or baseline <= 0 or nadir > baseline:
         raise ValueError("Invalid reviewed target sums")
     change = (current-baseline)/baseline
     if current == 0:
