@@ -1,7 +1,6 @@
 """Independent clinical evidence review gate. Never authorizes patient care."""
 from __future__ import annotations
 from math import sqrt
-from .indian_imaging_finetuning import plan_indian_finetuning
 
 VALIDATION_EVIDENCE = (
     "independent_hospital_site",
