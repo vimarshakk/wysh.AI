@@ -42,7 +42,7 @@ def train(rows, indication, seed=20261101, *, governed_splits=None):
     if any(len({y for _, y in part}) != 2 for part in splits):
         raise ValueError("INSUFFICIENT_SAMPLE: every split requires both classes")
     means = [sum(x[i] for x, _ in fit) / len(fit) for i in range(len(features))]
-    scales = [math.sqrt(sum((x[i] - means[i])**2 for x, _ in fit) / len(fit) or 1 for i in range(len(features))]
+    scales = [math.sqrt(sum((x[i] - means[i]) ** 2 for x, _ in fit) / len(fit)) or 1 for i in range(len(features))]
     def transform(x):
         return [1.0] + [(v-m)/s for v,m,s in zip(x,means,scales)]
     w = [0.0] * (len(features) + 1)
