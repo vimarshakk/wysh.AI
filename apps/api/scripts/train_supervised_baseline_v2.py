@@ -58,9 +58,9 @@ def train(rows, indication, seed=20261101, *, governed_splits=None):
         pairs = [(sigmoid(sum(a*b for a,b in zip(w,transform(x)))),y) for x,y in part]
         pos = [p for p,y in pairs if y]
         neg = [p for p,y in pairs if not y]
-        return {"n":len(pairs), "accuracy":sum((p>=0.5)==bool(y) for p,y in pairs)/len(pairs),
+        return {"n":len(pairs), "accuracy":sum((p >= 0.5) == bool(y) for p,y in pairs)/len(pairs),
                 "brier":sum((p-y)**2 for p,y in pairs)/len(pairs),
-                "auroc":sum((a>b)+0.5*(a==b) for a in pos for b in neg)/(len(pos)*len(neg)),
+                "auroc":sum((a > b)+0.5*(a == b) for a in pos for b in neg)/(len(pos)*len(neg)),
                 "prevalence":len(pos)/len(pairs),
                 "constant_baseline_brier":sum((sum(y for _,y in fit)/len(fit)-y)**2 for _,y in pairs)/len(pairs)}
     return {"schema_version":"supervised-baseline-v2", "indication":indication, "seed":seed,
@@ -88,6 +88,7 @@ def main():
     result["provenance_hash"] = canonical_hash(result)
     with args.output.open("x") as f:
         json.dump(result, f, indent=2)
+
 
 if __name__ == "__main__":
     main()
