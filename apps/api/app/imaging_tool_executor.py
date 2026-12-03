@@ -23,7 +23,8 @@ def execute_fixture_harness(plan: dict, adapters: dict[str, Callable[[dict], dic
             or len(plan.get("steps", [])) != 6):
         raise ValueError("Research-only planned workflow required")
     finished: dict[str, str] = {}
-    if not isinstance(plan.get('input_hash'), str) or len(plan['input_hash']) != 64 or any(x not in '0123456789abcdef' for x in plan['input_hash']):
+    input_hash = plan.get("input_hash")
+    if not isinstance(input_hash, str) or len(input_hash) != 64 or any(x not in "0123456789abcdef" for x in input_hash):
         raise ValueError('Invalid input hash')
     trace = []
     for index, step in enumerate(plan["steps"]):
