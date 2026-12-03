@@ -1,0 +1,57 @@
+name: NHANES CPU research
+on:
+  workflow_dispatch:
+    inputs:
+      rights_reviewed:
+        description: Confirm public-use terms reviewed for research training
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  train:
+    if: inputs.rights_reviewed == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas==2.2.3 scikit-learn==1.5.2 joblib==1.4.2 numpy==1.26.4 scipy==1.14.1
+      - name: Acquire public CDC files and record provenance
+        run: |
+          mkdir -p /tmp/nhanes
+          for name in DEMO_J BMX_J GHB_J; do
+            curl --fail --silent --show-error --retry 2 --max-time 60 --max-filesize 10000000 "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/$name.XPT" -o "/tmp/nhanes/$name.XPT"
+          done
+          python - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          root=Path('/tmp/nhanes')
+          files={p.stem:hashlib.sha256(p.read_bytes()).hexdigest() for p in root.glob('*.XPT')}
+          assert set(files)=={'DEMO_J','BMX_J','GHB_J'}
+          (root/'approval.json').write_text(json.dumps({'dataset_id':'nhanes-2017-2018','training_rights_reviewed':True,'sha256':files}))
+          PY
+      - name: Train CPU research baseline
+        run: python apps/api/scripts/train_nhanes_screening.py --data /tmp/nhanes --approval /tmp/nhanes/approval.json --output /tmp/nhanes-results
+      - name: Verify research report
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path('/tmp/nhanes-results/report.json').read_text())
+          assert r['clinical_use_authorized'] is False
+          assert r['test']['n'] > 0
+          print(json.dumps(r,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nhanes-aggregate-research-report
+          path: /tmp/nhanes-results/report.json
+          retention-days: 7
