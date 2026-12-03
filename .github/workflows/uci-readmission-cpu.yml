@@ -37,6 +37,9 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: uci-readmission-research-report
-          path: /tmp/wysh-readmission/report.json
-          retention-days: 3
+          name: uci-readmission-experimental-checkpoint
+          path: |
+            /tmp/wysh-readmission/report.json
+            /tmp/wysh-readmission/model.joblib
+          if-no-files-found: error
+          retention-days: 7
