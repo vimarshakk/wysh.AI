@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Callable
 from fastapi import APIRouter, Header, HTTPException
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 from .auth import AuthError, verify_bearer_token
 from .config import Settings
 from .longitudinal_imaging_agent import Study, plan_longitudinal
