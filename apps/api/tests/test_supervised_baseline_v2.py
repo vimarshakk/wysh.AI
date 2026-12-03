@@ -8,9 +8,9 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 def rows():
-    return [{"patient_id": f"synthetic-{i}", "hba1c_percent": 5 + 4*(i%2),
-             "mean_glucose_mg_dl": 90 + 100*(i%2), "age_years": 45,
-             "synthetic_review_required": i%2} for i in range(200)]
+    return [{"patient_id": f"synthetic-{i}", "hba1c_percent": 5 + 4 * (i % 2),
+             "mean_glucose_mg_dl": 90 + 100 * (i % 2), "age_years": 45,
+             "synthetic_review_required": i % 2} for i in range(200)]
 
 def test_supervised_baseline_learns_and_is_reproducible():
     data = rows()
