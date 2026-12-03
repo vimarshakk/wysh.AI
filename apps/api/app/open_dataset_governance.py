@@ -81,10 +81,18 @@ def assess_open_dataset_candidate(candidate: dict[str, Any]) -> OpenDatasetDecis
     if not isinstance(source, str):
         missing.add("https_source_url")
     else:
-        parts = urlsplit(source)
-        if (parts.scheme != "https" or not parts.hostname or
-                parts.username is not None or parts.password is not None):
+        try:
+            parts = urlsplit(source)
+        except ValueError:
             missing.add("https_source_url")
+        else:
+            if (
+                parts.scheme != "https"
+                or not parts.hostname
+                or parts.username is not None
+                or parts.password is not None
+            ):
+                missing.add("https_source_url")
 
     checksum = candidate.get("checksum_sha256")
     if not isinstance(checksum, str) or not _SHA256.fullmatch(checksum):
