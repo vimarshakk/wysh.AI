@@ -38,5 +38,6 @@ def main():
     with args.output.open("x", encoding="utf8") as handle:
         json.dump(result, handle, indent=2)
 
+
 if __name__ == "__main__":
     main()
