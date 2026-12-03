@@ -7,6 +7,7 @@ import argparse
 import json
 from pathlib import Path
 from app.imaging_benchmark import evaluate_detection, validation_gate
+from app.imaging_benchmark_metrics import dice_score, target_registration_error_mm, diameter_mae_mm, response_agreement, segmentation_calibration_note
 
 FIXTURES = [
     {"patient_id":"synthetic-imaging-001","synthetic":True,
@@ -22,6 +23,13 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     result = evaluate_detection(FIXTURES)
+    result["additional_fixture_metrics"] = {
+        "dice": dice_score({1, 2, 3}, {2, 3, 4}),
+        "tre_mm": target_registration_error_mm([((0,0,0),(3,4,0))]),
+        "diameter_mae_mm": diameter_mae_mm([(20,18),(10,14)]),
+        "response": response_agreement([("PD","PD"),("PR","SD")]),
+        "segmentation_limits": segmentation_calibration_note(),
+    }
     result["model_id"] = "synthetic-fixed-fixture-only"
     result["model_executed"] = False
     result["external_dataset_used"] = False
