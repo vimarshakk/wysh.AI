@@ -1,5 +1,3 @@
-from app.auth import make_test_token
-from app.review_store import ReviewStore
 """End-to-end integration tests for the wysh.AI System One decision model.
 
 These tests exercise the full REST API through FastAPI's TestClient,
@@ -15,6 +13,8 @@ from uuid import UUID
 
 from fastapi.testclient import TestClient
 
+from app.auth import make_test_token
+from app.review_store import ReviewStore
 from app.config import Settings
 from app.main import create_app
 
