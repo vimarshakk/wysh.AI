@@ -4,7 +4,6 @@ Do not report these statistics as clinical model performance.
 """
 from __future__ import annotations
 from hashlib import sha256
-from math import isfinite
 import json
 
 def evaluate_detection(cases: list[dict]) -> dict:
