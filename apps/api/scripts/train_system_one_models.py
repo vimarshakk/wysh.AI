@@ -266,8 +266,9 @@ def train_all_models(
         # Report training experiment metrics as validation results
         # The R8B train_baseline already computes train/validation/test metrics
         # on held-out data via deterministic group split
-        test_metrics = experiment.get("metrics", {}).get("test", {})
-        train_metrics = experiment.get("metrics", {}).get("train", {})
+        experiment_metrics = exp_result.get("metrics", {})
+        test_metrics = experiment_metrics.get("test", {})
+        train_metrics = experiment_metrics.get("train", {})
 
         validation_results[indication] = {
             "report_id": f"validation-{model_id}-{indication}",
@@ -286,7 +287,7 @@ def train_all_models(
             "choice_accuracy": test_metrics.get("accuracy"),
             "clinical_use_authorized": False,
             "synthetic_only": True,
-            "provenance_hash": experiment.get("provenance_hash"),
+            "provenance_hash": exp_result.get("provenance_hash"),
             "validation_timestamp": _now_iso(),
             "subgroup_slices": [],
             "train_metrics": train_metrics,
