@@ -106,7 +106,8 @@ def assess_open_dataset_candidate(candidate: dict[str, Any]) -> OpenDatasetDecis
         missing.add("training_must_remain_disabled")
     if candidate.get("source_artifact_hash_verified") is not True:
         missing.add("source_artifact_hash_verified")
-    if candidate.get("independent_license_review_evidence") is None:
+    review_evidence = candidate.get("independent_license_review_evidence")
+    if not isinstance(review_evidence, str) or not review_evidence.strip():
         missing.add("independent_license_review_evidence")
 
     # Even fully populated attestations remain pending a separate, trusted
