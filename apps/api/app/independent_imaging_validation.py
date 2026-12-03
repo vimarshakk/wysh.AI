@@ -20,11 +20,11 @@ def wilson_interval(successes: int, total: int, z: float = 1.96) -> tuple[float,
         raise ValueError("Invalid independently reviewed counts")
     if total == 0:
         return None
-    p=successes/total
-    denom=1+z*z/total
-    mid=(p+z*z/(2*total))/denom
-    half=z*sqrt((p*(1-p)+z*z/(4*total))/total)/denom
-    return max(0.,mid-half),min(1.,mid+half)
+    p = successes / total
+    denom = 1 + z * z / total
+    mid = (p + z * z / (2 * total)) / denom
+    half = z * sqrt((p * (1 - p) + z * z / (4 * total)) / total) / denom
+    return max(0.0, mid - half), min(1.0, mid + half)
 
 def assess_external_validation(manifest: dict, *, agreed: int = 0, reviewed: int = 0) -> dict:
     missing = [key for key in VALIDATION_EVIDENCE if manifest.get(key) is not True]
