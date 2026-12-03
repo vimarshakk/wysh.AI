@@ -1,6 +1,6 @@
 import pytest
 from app.imaging_benchmark import evaluate_detection, validation_gate
-from app.recist_research import Lesion, assess_recist_candidate
+from app.recist_research import Lesion, assess_recist_candidate, assess_longitudinal_series
 from app.lesion_measurement import diameter_mm
 from app.lesion_registry_research import ResearchLesionRegistry
 
@@ -66,3 +66,27 @@ def test_registry_persists_and_prevents_cross_patient_mix(tmp_path):
         reg.record_review(tenant="synthetic-t",patient="synthetic-p",lesion_id="L1",
                           study_id="S1",day=0,axis_mm=21,status="PRESENT",
                           mask_sha256="a"*64,reviewer="synthetic-reviewer")
+
+
+def test_longitudinal_response_uses_nadir_and_ignores_post_progression_for_best():
+    base = Lesion("a", "lung", False, 20., 20.)
+    def visit(day, diameter):
+        return {"day": day, "reviewed": True,
+                "non_target": "NONE", "unequivocal_new_lesion": False,
+                "targets": [Lesion("a", "lung", False, 20., diameter)]}
+    result = assess_longitudinal_series([base], [visit(30,14.), visit(80,30.), visit(110,10.)])
+    assert result["timepoints"][0]["overall_candidate"] == "PR"
+    assert result["timepoints"][1]["overall_candidate"] == "PD"
+    assert result["timepoints"][2]["post_first_progression"] is True
+    assert result["best_overall_candidate"] == "PR"
+
+
+def test_longitudinal_confirmation_required():
+    base = Lesion("a", "lung", False, 20., 20.)
+    def visit(day):
+        return {"day":day,"reviewed":True,"non_target":"NONE",
+                "targets":[Lesion("a","lung",False,20.,14.)]}
+    first = assess_longitudinal_series([base],[visit(20)],confirmation_required=True)
+    assert first["best_overall_candidate"] == "NE"
+    confirmed = assess_longitudinal_series([base],[visit(20),visit(55)],confirmation_required=True)
+    assert confirmed["best_overall_candidate"] == "PR"
