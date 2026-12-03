@@ -1,12 +1,20 @@
 from enum import Enum
+import re
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 class Evidence(BaseModel):
     model_config = ConfigDict(extra="forbid")
     source_id: str = Field(min_length=1)
     source_type: Literal["observation", "condition", "medication", "encounter", "document"]
     recorded_at: str
+
+    @field_validator('source_id')
+    @classmethod
+    def reject_identifier_markers(cls, value: str) -> str:
+        if re.search(r'(?i)(?:^|[^a-z0-9])(?:mrn|aadhaar|aadhar|abha|ssn)(?:[^a-z0-9]|$)', value) or '@' in value:
+            raise ValueError('Identifier marker not permitted in synthetic evidence')
+        return value
 
 class ClinicalFact(BaseModel):
     model_config = ConfigDict(extra="forbid")
