@@ -1,0 +1,43 @@
+name: PTB-XL CPU research
+on:
+  pull_request:
+    paths:
+      - 'apps/api/scripts/train_ptbxl_cpu.py'
+      - '.github/workflows/ptbxl-cpu.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ptbxl-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  train:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 pandas==2.2.3 scipy==1.14.1 scikit-learn==1.5.2 wfdb==4.1.2 joblib==1.4.2
+      - name: Acquire only 100 Hz waveforms
+        run: |
+          mkdir -p /tmp/ptbxl
+          aws s3 sync --no-sign-request s3://physionet-open/ptb-xl/1.0.3/ /tmp/ptbxl/ --exclude '*' --include 'records100/*' --include 'ptbxl_database.csv' --include 'scp_statements.csv' --include 'LICENSE.txt' --include 'SHA256SUMS.txt' --only-show-errors
+          cd /tmp/ptbxl
+          grep -E ' (\*| )?(records100/|ptbxl_database.csv$|scp_statements.csv$)' SHA256SUMS.txt > selected.sha256
+          test -s selected.sha256
+          sha256sum --check --quiet selected.sha256
+      - name: Train ECG research baseline
+        run: |
+          python apps/api/scripts/train_ptbxl_cpu.py --data /tmp/ptbxl --output /tmp/wysh-ecg
+          cat /tmp/wysh-ecg/report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ptbxl-experimental-checkpoint
+          path: /tmp/wysh-ecg/
+          retention-days: 7
+          if-no-files-found: error

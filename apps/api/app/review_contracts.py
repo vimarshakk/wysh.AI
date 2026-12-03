@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ClinicalReviewCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     tenant_id: str = Field(min_length=1, max_length=128)
     patient_id: str = Field(min_length=1, max_length=128)
     disease_id: str = Field(min_length=1, max_length=128)
@@ -15,6 +16,7 @@ class ClinicalReviewCreateRequest(BaseModel):
 
 
 class ClinicalReviewDecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     tenant_id: str = Field(min_length=1, max_length=128)
     patient_id: str = Field(min_length=1, max_length=128)
     expected_version: int = Field(ge=1)

@@ -83,10 +83,10 @@ _COMMON = ["observation", "laboratory", "questionnaire", "encounter", "medicatio
 _SPECS: dict[str, DiseaseSpecificPack] = {}
 
 
-def _register(disease_id: str, observation_metrics: list[str], required_metrics: list[str], units: dict[str, list[str]], derived: list[str] = [], limitations: list[str] | None = None) -> None:
+def _register(disease_id: str, observation_metrics: list[str], required_metrics: list[str], units: dict[str, list[str]], derived: list[str] | None = None, limitations: list[str] | None = None) -> None:
     _SPECS[disease_id] = DiseaseSpecificPack(
         disease_id=disease_id, observation_metrics=observation_metrics, required_metrics=required_metrics,
-        unit_allowlist=units, derived_metrics=derived,
+        unit_allowlist=units, derived_metrics=derived or [],
         limitations=limitations or ["Data-quality and descriptive monitoring only; clinical interpretation requires a clinician and validated disease-specific evidence."],
     )
 

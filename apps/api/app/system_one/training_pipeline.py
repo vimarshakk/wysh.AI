@@ -122,9 +122,11 @@ class SystemOneTrainingPipeline:
 
         # Deterministic head weight adjustment based on train/val performance
         head_metrics = self._evaluate_heads(heads, train_features, val_features)
+        head_metrics['evaluation_kind'] = 'untrained_head_coverage_only'
+        head_metrics['test_coverage'] = self._evaluate_heads(heads, train_features, test_features)
 
         # Stage 6: Calibration on validation set
-        calibration_results = self._calibrate(rlcd, val_features)
+        calibration_results = {'status': 'NOT_CALIBRATED', 'reason': 'Prototype logits are not fitted outcome predictions'}
 
         # Stage 7: Register in lifecycle (EXPERIMENTAL only, cannot set CLINICALLY_APPROVED)
         model_entry = self._lifecycle.get(model_id)
@@ -183,7 +185,7 @@ class SystemOneTrainingPipeline:
         for row in rows:
             facts = []
             for key, value in row.items():
-                if key in {"patient_id", "observed_at"}:
+                if key not in {"hba1c_percent", "mean_glucose_mg_dl", "age_years", "mean_systolic_mmhg", "mean_diastolic_mmhg", "egfr_ml_min_1_73m2", "uacr_mg_g", "bp_systolic_mmhg", "bp_diastolic_mmhg", "urine_acr_mg_g"}:
                     continue
                 if isinstance(value, (int, float)):
                     facts.append({
@@ -216,7 +218,7 @@ class SystemOneTrainingPipeline:
             correct = 0
             total = 0
             for encoded in val_features:
-                embeddings = tuple(encoded["values"][: encoder_config.embedding_dim] if (encoder_config := encoder._config) else encoded["values"][:768])  # noqa
+                embeddings = tuple(encoded["values"][:768])
                 # Pad/truncate to embedding_dim
                 emb_list = list(embeddings)
                 if len(emb_list) < 768:
@@ -264,7 +266,7 @@ class SystemOneTrainingPipeline:
                     record_id=record_id,
                     model_id="wysh.system-one.noul.v1",
                     raw_logit=sum(emb_tuple) / max(len(emb_tuple), 1),
-                    actual_outcome=0,  # prototype: no real labels yet
+                    actual_outcome=encoded["row"]["synthetic_review_required"],
                 )
             except Exception:
                 continue
@@ -283,8 +285,8 @@ class SystemOneTrainingPipeline:
                 "load_governed_dataset",
                 "deterministic_group_split",
                 "encode_features",
-                "train_heads",
-                "rlcd_calibrate",
+                "evaluate_untrained_head_coverage",
+                "calibration_deferred",
                 "register_lifecycle",
                 "emit_manifest",
             ],

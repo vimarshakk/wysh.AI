@@ -1,0 +1,56 @@
+name: Research training verification v2
+on:
+  pull_request:
+    paths:
+      - 'apps/api/scripts/train_supervised_baseline_v2.py'
+      - 'apps/api/tests/test_supervised_baseline_v2.py'
+      - 'apps/api/app/ml_governance.py'
+      - 'research/datasets/**'
+      - '.github/workflows/research-training-v2.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install research dependencies
+        working-directory: apps/api
+        run: pip install -e '.[dev]'
+      - name: Run supervised baseline isolated tests
+        working-directory: apps/api
+        run: pytest -q tests/test_supervised_baseline_v2.py
+      - name: Execute governed synthetic baseline for three indications
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/wysh-research-v2
+          for model in diabetes hypertension ckd; do
+            python apps/api/scripts/train_supervised_baseline_v2.py "$model" --output "/tmp/wysh-research-v2/$model.json"
+          done
+      - name: Verify evidence flags and provenance
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          results = [json.loads(p.read_text()) for p in sorted(Path('/tmp/wysh-research-v2').glob('*.json'))]
+          assert len(results) == 3
+          assert {r['indication'] for r in results} == {'diabetes','hypertension','ckd'}
+          for r in results:
+              assert r['synthetic_only'] and not r['clinical_use_authorized']
+              assert r['evidence_status'] == 'INSUFFICIENT_SAMPLE'
+              assert r['calibration_status'] == 'NOT_CALIBRATED'
+              assert len(r['dataset_sha256']) == len(r['registry_sha256']) == len(r['provenance_hash']) == 64
+              assert r['train_count'] > 0 and r['test']['n'] > 0
+          print("Three synthetic research artifacts verified; clinical evidence remains blocked")
+          PY
+      - name: Preserve research-only artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wysh-supervised-synthetic-research-v2
+          path: /tmp/wysh-research-v2/*.json
+          retention-days: 14

@@ -1,0 +1,45 @@
+{
+  "schema_version": "real-world-evidence-v1",
+  "clinical_use_authorized": false,
+  "models": [
+    {
+      "id": "wysh.readmit.v2",
+      "dataset": "UCI-296",
+      "run": 47159555842,
+      "artifact": 15752084174,
+      "sha256": "736d1e6d33a0f7f6c487c61abf344487134fa26123df88b09a731f29c36f7faf",
+      "auroc": 0.6340812663181321,
+      "test_n": 19925,
+      "status": "EXPERIMENTAL",
+      "clinical_use_authorized": false,
+      "external_validation": false,
+      "artifact_retention_days": 7
+    },
+    {
+      "id": "wysh.renal.v1",
+      "dataset": "UCI-336",
+      "run": 47159816010,
+      "artifact": 15752154372,
+      "sha256": "5b861bdcd8ad8f5c52bf85f0748b6be08289ca7e33c0070730f176e9da197ab9",
+      "auroc": 0.9763001974983542,
+      "test_n": 80,
+      "status": "EXPERIMENTAL",
+      "clinical_use_authorized": false,
+      "external_validation": false,
+      "artifact_retention_days": 7
+    },
+    {
+      "id": "wysh.cardio.v1",
+      "dataset": "UCI-45",
+      "run": 47159816010,
+      "artifact": 15752154372,
+      "sha256": "860e466fba501a82873cf3d112eab3c87a404dd3eeaed7f8ad0fd7c3505",
+      "auroc": 0.7322222222222222,
+      "test_n": 61,
+      "status": "EXPERIMENTAL",
+      "clinical_use_authorized": false,
+      "external_validation": false,
+      "artifact_retention_days": 7
+    }
+  ]
+}

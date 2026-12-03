@@ -6,10 +6,11 @@ from hashlib import sha256
 import json
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class EvidenceReference(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     source_id: str = Field(min_length=1, max_length=200)
     source_type: Literal["observation", "condition", "medication", "encounter", "document", "workflow"]
     recorded_at: str = Field(min_length=1, max_length=100)
@@ -26,6 +27,7 @@ class DecisionProvenance(BaseModel):
 
 
 class DecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     tenant_id: str = Field(min_length=1, max_length=200)
     patient_id: str = Field(min_length=1, max_length=200)
     question: str = Field(min_length=1, max_length=1000)

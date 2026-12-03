@@ -1,0 +1,45 @@
+name: UCI readmission CPU research
+on:
+  pull_request:
+    paths:
+      - 'apps/api/scripts/train_uci_readmission.py'
+      - '.github/workflows/uci-readmission-cpu.yml'
+permissions:
+  contents: read
+jobs:
+  train:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas==2.2.3 scikit-learn==1.5.2 joblib==1.4.2 numpy==1.26.4 scipy==1.14.1
+      - name: Acquire attributed UCI dataset
+        run: |
+          curl -fLsS --max-time 90 --max-filesize 10000000 'https://archive.ics.uci.edu/static/public/296/diabetes+130-us+hospitals+for+years+1999-2008.zip' -o /tmp/uci296.zip
+          unzip -p /tmp/uci296.zip diabetic_data.csv > /tmp/diabetic_data.csv
+          test -s /tmp/diabetic_data.csv
+      - run: python apps/api/scripts/train_uci_readmission.py --data /tmp/diabetic_data.csv --output /tmp/wysh-readmission
+      - name: Verify research boundary
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path('/tmp/wysh-readmission/report.json').read_text())
+          assert r['patient_overlap']==0 and r['clinical_use_authorized'] is False
+          print(json.dumps(r,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uci-readmission-experimental-checkpoint
+          path: |
+            /tmp/wysh-readmission/report.json
+            /tmp/wysh-readmission/model.joblib
+          if-no-files-found: error
+          retention-days: 7

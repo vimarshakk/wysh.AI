@@ -19,11 +19,12 @@ import statistics
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from fastapi.testclient import TestClient
+from app.main import create_app
+from app.config import Settings
 
 from app.feature_extractor import extract
 from app.decision_model import SystemOneDecisionModel
-from app.system_one.decision_model import SystemOneDecisionModel as SysOneDecisionModel
 
 # Reuse existing modules instead of importing from system_one_benchmark which doesn't exist
 
@@ -92,7 +93,7 @@ def benchmark_decision_model(iterations: int = 1000) -> dict:
             indication="diabetes",
             feature_vector=feature_vector,
         )
-        decision_times = time.perf_counter() - start
+        decision_time = time.perf_counter() - start
         times.append(decision_time)
 
     times_list = times
@@ -119,9 +120,10 @@ def benchmark_end_to_end(iterations: int = 100) -> dict:
     request_payload = {
         "tenant_id": "synthetic-tenant-1",
         "patient_id": "synthetic-patient-1",
-        "indication": "diabetes",
         "synthetic": True,
-        "facts": _make_facts(),
+        "facts": [{"statement": f"Synthetic {f['metric']}: {f['value']}",
+                   "evidence": [{k: f[k] for k in ("source_id", "source_type", "recorded_at")}]}
+                  for f in _make_facts()],
     }
 
     latencies = []
@@ -155,9 +157,10 @@ def benchmark_concurrent_requests(concurrency: int = 20, total: int = 100) -> di
     request_payload = {
         "tenant_id": "synthetic-tenant-1",
         "patient_id": "synthetic-patient-1",
-        "indication": "diabetes",
         "synthetic": True,
-        "facts": _make_facts(),
+        "facts": [{"statement": f"Synthetic {f['metric']}: {f['value']}",
+                   "evidence": [{k: f[k] for k in ("source_id", "source_type", "recorded_at")}]}
+                  for f in _make_facts()],
     }
 
     def single_request() -> float:

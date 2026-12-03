@@ -8,7 +8,6 @@ max-branches = 12
 max-statements = 50
 max-attributes = 7
 max-parents = 7
-max-accessors = 10
 max-public-methods = 10
 disable =
     C0114,

@@ -14,7 +14,7 @@ from dataclasses import dataclass  # noqa
 from datetime import datetime, timezone
 from hashlib import sha256  # noqa
 import json  # noqa
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
