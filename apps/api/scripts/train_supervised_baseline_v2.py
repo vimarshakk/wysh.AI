@@ -41,19 +41,19 @@ def train(rows, indication, seed=20261101, *, governed_splits=None):
     fit, val, test = splits
     if any(len({y for _, y in part}) != 2 for part in splits):
         raise ValueError("INSUFFICIENT_SAMPLE: every split requires both classes")
-    means = [sum(x[i] for x, _ in fit)/len(fit) for i in range(len(features))]
-    scales = [math.sqrt(sum((x[i]-means[i])**2 for x, _ in fit)/len(fit)) or 1 for i in range(len(features))]
+    means = [sum(x[i] for x, _ in fit) / len(fit) for i in range(len(features))]
+    scales = [math.sqrt(sum((x[i] - means[i])**2 for x, _ in fit) / len(fit) or 1 for i in range(len(features))]
     def transform(x):
         return [1.0] + [(v-m)/s for v,m,s in zip(x,means,scales)]
-    w = [0.0]*(len(features)+1)
+    w = [0.0] * (len(features) + 1)
     for _ in range(500):
-        grad = [0.0]*len(w)
-        for x,y in fit:
+        grad = [0.0] * len(w)
+        for x, y in fit:
             z = transform(x)
             err = sigmoid(sum(a*b for a,b in zip(w,z)))-y
             for i in range(len(w)):
                 grad[i] += err*z[i]
-        w = [a-0.05*(g/len(fit)+(0.01*a if i else 0)) for i,(a,g) in enumerate(zip(w,grad))]
+        w = [a - 0.05 * (g / len(fit) + (0.01 * a if i else 0)) for i, (a, g) in enumerate(zip(w, grad))]
     def evaluate(part):
         pairs = [(sigmoid(sum(a*b for a,b in zip(w,transform(x)))),y) for x,y in part]
         pos = [p for p,y in pairs if y]
@@ -67,6 +67,7 @@ def train(rows, indication, seed=20261101, *, governed_splits=None):
             "features":features, "label":label, "weights":w, "means":means, "scales":scales,
             "train_count":len(fit), "validation":evaluate(val), "test":evaluate(test),
             "synthetic_only":True, "clinical_use_authorized":False, "status":"EXPERIMENTAL"}
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
