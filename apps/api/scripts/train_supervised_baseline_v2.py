@@ -1,0 +1,78 @@
+"""Research-only supervised logistic baseline; never authorizes clinical inference."""
+from __future__ import annotations
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+
+FEATURES = {
+    "diabetes": ("hba1c_percent", "mean_glucose_mg_dl", "age_years"),
+    "hypertension": ("mean_systolic_mmhg", "mean_diastolic_mmhg", "age_years"),
+    "ckd": ("egfr_ml_min_1_73m2", "uacr_mg_g", "age_years"),
+}
+LABELS = {"diabetes": "synthetic_review_required", "hypertension": "synthetic_30d_review_event", "ckd": "synthetic_30d_review_event"}
+
+def sigmoid(z):
+    return 1 / (1 + math.exp(-max(-60, min(60, z))))
+
+def train(rows, indication, seed=20261101):
+    features, label = FEATURES[indication], LABELS[indication]
+    splits = [[], [], []]
+    for row in rows:
+        pid = row["patient_id"]
+        if not isinstance(pid, str) or not pid.startswith("synthetic-"):
+            raise ValueError("Synthetic-only research boundary")
+        y = row[label]
+        if y not in (0, 1):
+            raise ValueError("Invalid binary label")
+        x = [float(row[k]) for k in features]
+        if not all(math.isfinite(v) for v in x):
+            raise ValueError("Nonfinite feature")
+        bucket = int(hashlib.sha256(f"{seed}:{pid}".encode()).hexdigest(), 16) % 100
+        splits[0 if bucket < 60 else 1 if bucket < 80 else 2].append((x, int(y)))
+    fit, val, test = splits
+    if any(len({y for _, y in part}) != 2 for part in splits):
+        raise ValueError("INSUFFICIENT_SAMPLE: every split requires both classes")
+    means = [sum(x[i] for x, _ in fit)/len(fit) for i in range(len(features))]
+    scales = [math.sqrt(sum((x[i]-means[i])**2 for x, _ in fit)/len(fit)) or 1 for i in range(len(features))]
+    def transform(x):
+        return [1.0] + [(v-m)/s for v,m,s in zip(x,means,scales)]
+    w = [0.0]*(len(features)+1)
+    for _ in range(500):
+        grad = [0.0]*len(w)
+        for x,y in fit:
+            z = transform(x)
+            err = sigmoid(sum(a*b for a,b in zip(w,z)))-y
+            for i in range(len(w)):
+                grad[i] += err*z[i]
+        w = [a-0.05*(g/len(fit)+(0.01*a if i else 0)) for i,(a,g) in enumerate(zip(w,grad))]
+    def evaluate(part):
+        pairs = [(sigmoid(sum(a*b for a,b in zip(w,transform(x)))),y) for x,y in part]
+        pos = [p for p,y in pairs if y]
+        neg = [p for p,y in pairs if not y]
+        return {"n":len(pairs), "accuracy":sum((p>=0.5)==bool(y) for p,y in pairs)/len(pairs),
+                "brier":sum((p-y)**2 for p,y in pairs)/len(pairs),
+                "auroc":sum((a>b)+0.5*(a==b) for a in pos for b in neg)/(len(pos)*len(neg)),
+                "prevalence":len(pos)/len(pairs),
+                "constant_baseline_brier":sum((sum(y for _,y in fit)/len(fit)-y)**2 for _,y in pairs)/len(pairs)}
+    return {"schema_version":"supervised-baseline-v2", "indication":indication, "seed":seed,
+            "features":features, "label":label, "weights":w, "means":means, "scales":scales,
+            "train_count":len(fit), "validation":evaluate(val), "test":evaluate(test),
+            "synthetic_only":True, "clinical_use_authorized":False, "status":"EXPERIMENTAL"}
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("indication", choices=FEATURES)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[3]
+    dataset = root / "research" / "datasets" / f"r8-synthetic-{args.indication}-v1.jsonl"
+    raw = dataset.read_bytes()
+    result = train([json.loads(line) for line in raw.splitlines() if line.strip()], args.indication)
+    result["dataset_sha256"] = hashlib.sha256(raw).hexdigest()
+    with args.output.open("x") as f:
+        json.dump(result, f, indent=2)
+
+if __name__ == "__main__":
+    main()
