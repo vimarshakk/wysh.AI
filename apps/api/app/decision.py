@@ -6,14 +6,33 @@ from hashlib import sha256
 import json
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+_SAFE_REFERENCE_ID = re.compile(r"^(?!.*\d{10})(?!.*\d{12})[a-z][a-z0-9-]{0,127}$")
 
 
 class EvidenceReference(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     source_id: str = Field(min_length=1, max_length=200)
     source_type: Literal["observation", "condition", "medication", "encounter", "document", "workflow"]
     recorded_at: str = Field(min_length=1, max_length=100)
     locator: str | None = Field(default=None, max_length=500)
+
+    @field_validator("source_id")
+    @classmethod
+    def source_id_is_synthetic_reference(cls, value: str) -> str:
+        if not _SAFE_REFERENCE_ID.fullmatch(value):
+            raise ValueError("source_id must be a non-identifying synthetic reference")
+        return value
+
+    @field_validator("locator")
+    @classmethod
+    def locator_is_synthetic_reference(cls, value: str | None) -> str | None:
+        if value is not None and not _SAFE_REFERENCE_ID.fullmatch(value):
+            raise ValueError("locator must be a non-identifying synthetic reference")
+        return value
 
 
 class DecisionProvenance(BaseModel):

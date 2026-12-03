@@ -11,12 +11,18 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
+import re
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+_SAFE_REFERENCE_ID = re.compile(r"^(?!.*\d{10})(?!.*\d{12})[a-z][a-z0-9-]{0,127}$")
 
 
 class ClinicalFact(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     source_id: str = Field(min_length=1, max_length=200)
     source_type: Literal["observation", "condition", "medication", "encounter"]
     recorded_at: str = Field(min_length=1, max_length=100)
@@ -26,6 +32,13 @@ class ClinicalFact(BaseModel):
     code: str | None = Field(default=None, max_length=100)
     status: Literal["active", "resolved", "inactive", "unknown"] | None = Field(default=None)
     severity: Literal["mild", "moderate", "severe", "critical", "unknown"] | None = Field(default=None)
+
+    @field_validator("source_id")
+    @classmethod
+    def source_id_is_synthetic_reference(cls, value: str) -> str:
+        if not _SAFE_REFERENCE_ID.fullmatch(value):
+            raise ValueError("source_id must be a non-identifying synthetic reference")
+        return value
 
 
 class FeatureVector(BaseModel):
