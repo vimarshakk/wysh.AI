@@ -279,7 +279,8 @@ class TestSecurityBoundaries:
                 "phone": "555-1234",
             },
         })
-        assert response.status_code == 400
+        assert response.status_code == 422
+        assert 'MRN-123456' not in response.text
 
     def test_phi_in_observation_source_id_is_rejected(self) -> None:
         response = self.client.post("/v1/snapshots", json={
@@ -297,7 +298,8 @@ class TestSecurityBoundaries:
                 },
             ],
         })
-        assert response.status_code == 400
+        assert response.status_code == 422
+        assert 'patient-MRN-12345' not in response.text
 
 
 class TestAPIVersioning:
