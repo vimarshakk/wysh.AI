@@ -107,3 +107,81 @@ def assess_recist_candidate(
         "human_review_required": True,
         "research_only": True,
     }
+
+
+def assess_longitudinal_series(
+    baseline_targets: list[Lesion],
+    visits: list[dict], *,
+    confirmation_required: bool = False,
+    min_confirmation_days: int = 28,
+    min_stable_days: int = 42,
+) -> dict:
+    """Research-only longitudinal timepoints with nadir and optional confirmation.
+
+    Each visit contains day, targets, non_target, unequivocal_new_lesion,
+    and independently attested reviewed flag. All visits must have identical
+    target identifiers and baseline axes. A change requires a new study review.
+    """
+    validate_targets(baseline_targets)
+    ids = {x.lesion_id: (x.organ, x.is_node, x.baseline_axis_mm) for x in baseline_targets}
+    base = sum(x.baseline_axis_mm for x in baseline_targets)
+    nadir = base
+    previous_day = -1
+    output = []
+    first_pd = False
+    for visit in visits:
+        day = visit.get("day")
+        if not isinstance(day, int) or day <= previous_day:
+            raise ValueError("Visits must have unique increasing integer days")
+        previous_day = day
+        observations = visit.get("targets")
+        if not isinstance(observations, list) or len(observations) != len(ids):
+            raise ValueError("Every target must be represented at every visit")
+        incoming = {x.lesion_id: (x.organ, x.is_node, x.baseline_axis_mm) for x in observations}
+        if incoming != ids:
+            raise ValueError("Target identity or baseline dimensions changed")
+        result = assess_recist_candidate(
+            observations, nadir_sum_mm=nadir,
+            non_target=visit.get("non_target", "NE"),
+            unequivocal_new_lesion=visit.get("unequivocal_new_lesion", False),
+            baseline_reviewed=True,
+            followup_reviewed=visit.get("reviewed") is True,
+        )
+        result["day"] = day
+        result["post_first_progression"] = first_pd
+        if result["overall_candidate"] == "PD":
+            first_pd = True
+        if result["followup_sum_mm"] is not None:
+            nadir = min(nadir, result["followup_sum_mm"])
+        output.append(result)
+
+    eligible = []
+    for record in output:
+        eligible.append(record)
+        if record["overall_candidate"] == "PD":
+            break
+    best = "NE"
+    for candidate in ("CR", "PR"):
+        for i, result in enumerate(eligible):
+            if result["overall_candidate"] != candidate:
+                continue
+            if confirmation_required:
+                acceptable = {"CR"} if candidate == "CR" else {"CR", "PR"}
+                if not any(other["overall_candidate"] in acceptable and
+                           other["day"] - result["day"] >= min_confirmation_days
+                           for other in eligible[i+1:]):
+                    continue
+            best = candidate
+            break
+        if best != "NE":
+            break
+    if best == "NE":
+        if any(x["overall_candidate"] in {"SD", "PR", "CR"} and x["day"] >= min_stable_days
+               for x in eligible):
+            best = "SD"
+        elif any(x["overall_candidate"] == "PD" for x in eligible):
+            best = "PD"
+    return {"schema_version": "wysh-recist-longitudinal-research-v1",
+            "timepoints": output, "best_overall_candidate": best,
+            "clinical_use_authorized": False, "human_review_required": True,
+            "confirm_required": confirmation_required}
