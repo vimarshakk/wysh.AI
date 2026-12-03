@@ -49,7 +49,7 @@ def train(root, output):
     x, y, f, g = map(np.asarray, (rows, labels, folds, patients))
     train_idx, val_idx, test_idx = f <= 8, f == 9, f == 10
     groups = [set(g[i]) for i in (train_idx, val_idx, test_idx)]
-    if groups[0]&groups[1] or groups[0]&groups[2] or groups[1]&groups[2]:
+    if groups[0] & groups[1] or groups[0] & groups[2] or groups[1] & groups[2]:
         raise ValueError("Patient leakage")
     model = make_pipeline(StandardScaler(), LogisticRegression(max_iter=500))
     model.fit(x[train_idx], y[train_idx])
@@ -68,12 +68,13 @@ def train(root, output):
               "train_n":int(train_idx.sum()), "validation":evaluate(val_idx), "test":evaluate(test_idx),
               "patient_overlap":0,"clinical_use_authorized":False,"wearable_use_authorized":False,
               "status":"EXPERIMENTAL","limitations":["Historical diagnostic labels, not acute MI diagnosis",
-              "No independent external validation","12-lead only"]}
+                             "No independent external validation","12-lead only"]}
     (output/"report.json").write_text(json.dumps(report,indent=2))
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data",type=Path,required=True)
     parser.add_argument("--output",type=Path,required=True)
-    args=parser.parse_args()
+    args = parser.parse_args()
     train(args.data,args.output)
