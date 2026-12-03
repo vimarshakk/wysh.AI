@@ -167,9 +167,11 @@ def assess_longitudinal_series(
                 continue
             if confirmation_required:
                 acceptable = {"CR"} if candidate == "CR" else {"CR", "PR"}
-                if not any(other["overall_candidate"] in acceptable and
-                           other["day"] - result["day"] >= min_confirmation_days
-                           for other in eligible[i+1:]):
+                if not any(
+                    other["overall_candidate"] in acceptable
+                    and other["day"] - result["day"] >= min_confirmation_days
+                    for other in eligible[i+1:]
+                ):
                     continue
             best = candidate
             break

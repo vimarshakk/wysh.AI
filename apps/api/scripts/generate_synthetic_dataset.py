@@ -146,7 +146,7 @@ def generate_dataset(num_patients_per_disease: int = 50) -> list[dict]:
     for disease_id in DISEASE_CONFIGS:
         for i in range(num_patients_per_disease):
             patient_counter += 1
-            row = _generate_row(patient_counter, disease_id)
+            row = _generate_disease_row(patient_counter, disease_id)
             rows.append(row)
 
     return rows
@@ -154,8 +154,9 @@ def generate_dataset(num_patients_per_disease: int = 50) -> list[dict]:
 
 def main() -> None:
     output_path = OUTPUT_DIR / "r8-synthetic-validation-v1.jsonl"
-    rows = generate_dataset(n_rows := 50)
+    rows = generate_dataset(num_patients_per_disease=50)
 
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8") as f:
         for row in rows:
             f.write(json.dumps(row, separators=(",", ":")) + "\n")

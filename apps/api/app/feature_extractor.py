@@ -67,7 +67,7 @@ def extract(facts: list[ClinicalFact]) -> FeatureVector:
     if len(facts) > 500:
         raise FeatureExtractorError("fact count exceeds the bounded input limit")
     for fact in facts:
-        if fact.value is not None and not (0.0 <= fact.value <= 1e6):
+        if fact.value is not None and not 0.0 <= fact.value <= 1e6:
             raise FeatureExtractorError(f"fact value out of bounded range: {fact.source_id}")
 
     observations: dict[str, list[tuple[datetime, float]]] = defaultdict(list)

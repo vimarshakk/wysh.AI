@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from hashlib import sha256
 import json
-from math import isfinite, pow
+from math import isfinite, pow as math_pow
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -105,7 +105,7 @@ def _ckd(request: CalculationRequest, measurements: list[LongitudinalMeasurement
         return [_result("EGFR_CKD_EPI_2021", None, "mL/min/1.73 m²", "142 × min(SCr/κ,1)^α × max(SCr/κ,1)^−1.200 × 0.9938^Age × 1.012[if female]", NIDDK_EGFR_REFERENCE, [creatinine.measurement_id], "Age and sex are required; calculation abstained.", "ABSTAINED")]
     scr = creatinine.value
     kappa, alpha = (0.7, -0.241) if request.sex == "female" else (0.9, -0.302)
-    egfr = 142 * pow(min(scr / kappa, 1), alpha) * pow(max(scr / kappa, 1), -1.2) * pow(0.9938, request.age_years) * (1.012 if request.sex == "female" else 1.0)
+    egfr = 142 * math_pow(min(scr / kappa, 1), alpha) * math_pow(max(scr / kappa, 1), -1.2) * math_pow(0.9938, request.age_years) * (1.012 if request.sex == "female" else 1.0)
     return [_result("EGFR_CKD_EPI_2021", egfr, "mL/min/1.73 m²", "142 × min(SCr/κ,1)^α × max(SCr/κ,1)^−1.200 × 0.9938^Age × 1.012[if female]", NIDDK_EGFR_REFERENCE, [creatinine.measurement_id], "Single-point estimate only; standardized creatinine, longitudinal evidence, and clinician interpretation are required. It does not confirm chronic kidney disease or direct treatment.")]
 
 

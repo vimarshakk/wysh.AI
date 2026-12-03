@@ -63,7 +63,10 @@ def classification_metrics(labels: Iterable[int], probabilities: Iterable[float]
     if len(ys) < minimum_n:
         return {"status": INSUFFICIENT_SAMPLE, "metric": "classification_metrics", "reason": f"requires at least {minimum_n} observations", "sample_size": len(ys)}
     predicted = [int(p >= threshold) for p in ps]
-    tp = sum(y == 1 and p == 1 for y, p in zip(ys, predicted)); tn = sum(y == 0 and p == 0 for y, p in zip(ys, predicted)); fp = sum(y == 0 and p == 1 for y, p in zip(ys, predicted)); fn = sum(y == 1 and p == 0 for y, p in zip(ys, predicted))
+    tp = sum(y == 1 and p == 1 for y, p in zip(ys, predicted))
+    tn = sum(y == 0 and p == 0 for y, p in zip(ys, predicted))
+    fp = sum(y == 0 and p == 1 for y, p in zip(ys, predicted))
+    fn = sum(y == 1 and p == 0 for y, p in zip(ys, predicted))
     return {"status": "VALID", "sensitivity": tp / (tp + fn) if tp + fn else None, "specificity": tn / (tn + fp) if tn + fp else None, "ppv": tp / (tp + fp) if tp + fp else None, "npv": tn / (tn + fn) if tn + fn else None, "sample_size": len(ys), "positive_count": sum(ys), "negative_count": len(ys) - sum(ys)}
 
 

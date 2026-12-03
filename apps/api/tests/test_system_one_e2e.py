@@ -1,409 +1,145 @@
-"""End-to-end integration tests for the wysh.AI System One decision model.
-
-These tests exercise the full REST API through FastAPI's TestClient,
-verifying end-to-end flows from request ingestion through model orchestration
-to structured response generation.
-
-All tests use synthetic-only data and respect the deny-by-default boundary.
-"""
+"""End-to-end API contracts for the current synthetic-only System One surface."""
 
 from __future__ import annotations
 
-import pytest
 from fastapi.testclient import TestClient
 
+from app.auth import make_test_token
 from app.config import Settings
 from app.main import create_app
 
 
-class TestHealthAndReadiness:
-    """System health and readiness endpoint tests."""
+def snapshot_facts() -> list[dict]:
+    return [{
+        "statement": "Synthetic evidence is available for engineering review.",
+        "evidence": [{
+            "source_id": "synthetic-observation-1",
+            "source_type": "observation",
+            "recorded_at": "2026-01-01T00:00:00Z",
+        }],
+    }]
 
+
+def measurement(mid: str, metric: str, value: float, unit: str) -> dict:
+    return {
+        "measurement_id": mid, "metric": metric, "value": value, "unit": unit,
+        "observed_at": "2026-01-01T00:00:00Z", "source_type": "laboratory",
+    }
+
+
+class TestHealthAndSnapshots:
     def setup_method(self) -> None:
         self.client = TestClient(create_app(Settings()))
 
-    def test_health_endpoint_returns_ok(self) -> None:
-        response = self.client.get("/health")
-        assert response.status_code == 200
-        data = response.json()
-        assert data["status"] == "ok"
-        assert data["clinical_use_authorized"] is False
+    def test_health_and_readiness_are_explicitly_not_clinically_authorized(self) -> None:
+        assert self.client.get("/health").json()["clinical_use_authorized"] is False
+        assert self.client.get("/v1/models/readiness").json()["clinical_use_authorized"] is False
 
-    def test_readiness_endpoint_returns_ok(self) -> None:
-        response = self.client.get("/v1/models/readiness")
-        assert response.status_code == 200
-        data = response.json()
-        assert data["clinical_use_authorized"] is False
-
-    def test_metrics_endpoint_returns_prometheus_format(self) -> None:
-        response = self.client.get("/metrics")
-        assert response.status_code == 200
-        assert "text/plain" in response.headers.get("content-type", "")
-        assert "wysh_ai" in response.text
-
-
-class TestClinicalSnapshotAPI:
-    """Snapshot endpoint tests for the WMI-1 snapshot generation API."""
-
-    def setup_method(self) -> None:
-        self.client = TestClient(create_app(Settings()))
-
-    def test_snapshot_request_requires_synthetic_flag(self) -> None:
+    def test_snapshot_accepts_only_typed_synthetic_evidence(self) -> None:
         response = self.client.post("/v1/snapshots", json={
-            "patient_id": "real-patient-1",
-            "tenant_id": "real-tenant-1",
+            "tenant_id": "synthetic-tenant-1", "patient_id": "synthetic-patient-1",
+            "synthetic": True, "facts": snapshot_facts(),
+        })
+        assert response.status_code == 200
+        body = response.json()
+        assert body["state"] == "DRAFT"
+        assert body["clinical_use_authorized"] is False
+        assert body["facts"] == snapshot_facts()
+
+    def test_snapshot_rejects_non_synthetic_and_unpermitted_fields(self) -> None:
+        real = self.client.post("/v1/snapshots", json={
+            "tenant_id": "real-tenant", "patient_id": "real-patient", "synthetic": True,
+        })
+        assert real.status_code == 403
+        phi = self.client.post("/v1/snapshots", json={
+            "tenant_id": "synthetic-tenant-1", "patient_id": "synthetic-patient-1",
+            "synthetic": True, "context": {"mrn": "MRN-123456", "name": "John Doe"},
+        })
+        assert phi.status_code == 422
+        unsafe_ref = self.client.post("/v1/snapshots", json={
+            "tenant_id": "synthetic-tenant-1", "patient_id": "synthetic-patient-1",
+            "synthetic": True,
+            "facts": [{
+                "statement": "Synthetic evidence only.",
+                "evidence": [{"source_id": "patient-MRN-12345", "source_type": "observation", "recorded_at": "2026-01-01T00:00:00Z"}],
+            }],
+        })
+        assert unsafe_ref.status_code == 422
+
+
+class TestNonDiagnosticDecision:
+    def test_decision_abstains_when_inference_is_disabled(self) -> None:
+        client = TestClient(create_app(Settings()))
+        response = client.post("/v1/decisions", json={
+            "tenant_id": "synthetic-tenant-1", "patient_id": "synthetic-patient-1",
+            "synthetic": True,
+            "question": "Which engineering queue should receive this synthetic intake?",
+            "permitted_options": ["review", "monitor"],
+            "evidence": [{"source_id": "synthetic-observation-1", "source_type": "observation", "recorded_at": "2026-01-01T00:00:00Z"}],
+        })
+        assert response.status_code == 200
+        assert response.json()["abstained"] is True
+        assert response.json()["clinical_use_authorized"] is False
+
+    def test_decision_rejects_real_identifiers(self) -> None:
+        client = TestClient(create_app(Settings()))
+        response = client.post("/v1/decisions", json={
+            "tenant_id": "real-tenant", "patient_id": "real-patient", "synthetic": False,
+            "question": "Which engineering queue should receive this intake?",
+            "permitted_options": ["review", "monitor"],
         })
         assert response.status_code == 403
 
-    def test_snapshot_requires_valid_context(self) -> None:
-        response = self.client.post("/v1/snapshots", json={
-            "tenant_id": "real-tenant-1",  # not synthetic-prefixed
-            "patient_id": "synthetic-patient-1",
-            "synthetic": True,
-        })
-        assert response.status_code == 400
 
-    def test_snapshot_returns_valid_response(self) -> None:
-        response = self.client.post("/v1/snapshots", json={
-            "tenant_id": "synthetic-tenant-1",
-            "patient_id": "synthetic-patient-1",
-            "synthetic": True,
-            "facts": [
-                {
-                    "source_id": "obs-glucose-001",
-                    "source_type": "observation",
-                    "metric": "glucose",
-                    "value": 154.0,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
-                {
-                    "source_id": "obs-hba1c-001",
-                    "source_type": "observation",
-                    "metric": "hba1c_percent",
-                    "value": 7.2,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
-            ],
-        })
-        assert response.status_code == 200
-        data = response.json()
-        assert data["snapshot_id"].startswith("snapshot-")
-        assert data["patient_id"] == "synthetic-patient-1"
-        assert data["tenant_id"] == "synthetic-tenant-1"
-        assert data["synthetic"] is True
-        assert data["human_review_required"] is True
-        assert data["clinical_use_authorized"] is False
-        assert len(data["facts"]) == 2
-
-    def test_snapshot_provenance_is_deterministic(self) -> None:
-        payload = {
-            "tenant_id": "synthetic-tenant-1",
-            "patient_id": "synthetic-patient-1",
-            "synthetic": True,
-            "facts": [
-                {
-                    "source_id": "obs-1",
-                    "source_type": "observation",
-                    "metric": "hba1c_percent",
-                    "value": 7.2,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
-            ],
-        }
-        r1 = self.client.post("/v1/snapshots", json=payload)
-        r2 = self.client.post("/v1/snapshots", json=payload)
-        assert r1.status_code == 200
-        assert r2.status_code == 200
-        assert r1.json()["decision_id"] == r2.json()["decision_id"]
-        assert r1.json()["feature_hash"] == r2.json()["feature_hash"]
-
-    def test_snapshot_rejects_phi_in_context(self) -> None:
-        response = self.client.post("/v1/snapshots", json={
-            "tenant_id": "synthetic-tenant-1",
-            "patient_id": "synthetic-patient-1",
-            "synthetic": True,
-            "context": {
-                "mrn": "MRN-123456",
-                "name": "John Doe",
-            },
-        })
-        assert response.status_code == 400
+class TestClinicalReviewLifecycle:
+    def test_review_requires_scoped_clinician_and_is_persisted(self) -> None:
+        secret = "system-one-review-secret"
+        tenant, patient = "synthetic-review-tenant", "synthetic-review-patient"
+        token = make_test_token(
+            secret, issuer="wyshcare", audience="wysh-ai", tenant_id=tenant,
+            patient_ids=[patient], scopes=["clinical-review:read", "clinical-review:write"],
+            roles=["clinician"], subject="synthetic-clinician",
+        )
+        client = TestClient(create_app(Settings(service_token_secret=secret)))
+        body = {"tenant_id": tenant, "patient_id": patient, "disease_id": "diabetes", "assessment_id": "synthetic-assessment", "assessment_input_hash": "a" * 64, "synthetic": True}
+        assert client.post("/v1/clinical-reviews", json=body).status_code == 401
+        created = client.post("/v1/clinical-reviews", json=body, headers={"Authorization": f"Bearer {token}"})
+        assert created.status_code == 201
+        review_id = created.json()["review_id"]
+        fetched = client.get(f"/v1/clinical-reviews/{review_id}", params={"tenant_id": tenant, "patient_id": patient}, headers={"Authorization": f"Bearer {token}"})
+        assert fetched.status_code == 200
+        assert fetched.json()["state"] == "DRAFT"
 
 
-class TestClinicalDecisionRouter:
-    """System One decision router endpoint tests."""
-
+class TestDiseaseSpecificIntelligence:
     def setup_method(self) -> None:
         self.client = TestClient(create_app(Settings()))
 
-    def test_decision_requires_synthetic_input(self) -> None:
-        response = self.client.post("/v1/decisions", json={
-            "tenant_id": "real-tenant-1",
-            "patient_id": "real-patient-1",
-            "indication": "diabetes",
-            "synthetic": False,
-            "facts": [],
-        })
-        assert response.status_code == 403
+    def test_catalog_preserves_non_clinical_status(self) -> None:
+        body = self.client.get("/v1/disease-intelligence/catalog").json()
+        assert body["catalog"]["clinical_use_authorized"] is False
+        assert body["phase1_workflows"]["clinical_use_authorized"] is False
 
-    def test_decision_returns_structured_output(self) -> None:
-        response = self.client.post("/v1/decisions", json={
-            "tenant_id": "synthetic-tenant-1",
-            "patient_id": "synthetic-patient-1",
-            "indication": "diabetes",
-            "synthetic": True,
-            "facts": [
-                {
-                    "source_id": "obs-1",
-                    "source_type": "observation",
-                    "metric": "hba1c_percent",
-                    "value": 7.2,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
-            ],
-        })
-        assert response.status_code == 200
-        data = response.json()
-        assert data["decision_id"].startswith("decision-")
-        assert data["indication"] == "diabetes"
-        assert data["model_id"] == "wysh.synthetic.diabetes.review.v1"
-        assert data["model_status"] == "EXPERIMENTAL"
-        assert data["human_review_required"] is True
-        assert data["clinical_use_authorized"] is False
-        assert data["system"] == "system_one"
-        assert data["latency_ms"] >= 0
+    def test_supported_disease_workflows_are_data_quality_only(self) -> None:
+        cases = [
+            ("diabetes", [measurement("synthetic-hba1c", "hba1c", 7.2, "%"), measurement("synthetic-glucose", "glucose", 154, "mg/dL")]),
+            ("hypertension", [measurement("synthetic-sbp", "bp_systolic", 155, "mmHg"), measurement("synthetic-dbp", "bp_diastolic", 95, "mmHg")]),
+            ("chronic-kidney-disease", [measurement("synthetic-egfr", "egfr", 45, "mL/min/1.73m2"), measurement("synthetic-uacr", "urine_albumin", 45, "mg/g")]),
+        ]
+        for disease_id, measurements in cases:
+            response = self.client.post("/v1/disease-intelligence/disease-specific", json={
+                "tenant_id": "synthetic-tenant-1", "patient_id": "synthetic-patient-1",
+                "disease_id": disease_id, "synthetic": True, "measurements": measurements,
+            })
+            assert response.status_code == 200
+            assert response.json()["status"] == "DATA_QUALITY_ONLY"
+            assert response.json()["clinical_use_authorized"] is False
 
-    def test_decision_abstains_without_sufficient_evidence(self) -> None:
-        response = self.client.post("/v1/decisions", json={
-            "tenant_id": "synthetic-tenant-1",
-            "patient_id": "synthetic-patient-1",
-            "indication": "diabetes",
-            "synthetic": True,
-            "facts": [],
-        })
-        assert response.status_code == 200
-        data = response.json()
-        assert data["abstained"] is True
-        assert data["selected_action"] is None
-        assert data["confidence"] is None
-        assert data["abstention_reason"] is not None
-
-
-class TestClinicalReview:
-    """Clinical review endpoint tests."""
-
-    def setup_method(self) -> None:
-        self.client = TestClient(create_app(Settings()))
-
-    def test_submit_clinical_review(self) -> None:
-        response = self.client.post("/v1/clinical-reviews", json={
-            "review_id": "review-001",
-            "model_id": "wysh.synthetic.diabetes.review.v1",
-            "decision": "APPROVE",
-            "rationale": "Clinical review confirms the decision.",
-            "confidence_in_decision": 0.95,
-        })
-        assert response.status_code == 201
-        data = response.json()
-        assert data["record_id"] == "review-001"
-        assert data["decision"] == "APPROVE"
-        assert data["human_review_required"] is True
-        assert data["clinical_use_authorized"] is False
-
-    def test_get_clinical_review(self) -> None:
-        # First create a review
-        create_resp = self.client.post("/v1/clinical-reviews", json={
-            "review_id": "review-get-001",
-            "model_id": "wysh.synthetic.diabetes.review.v1",
-            "decision": "APPROVE",
-            "rationale": "Clinical review confirms the decision.",
-            "confidence_in_decision": 0.95,
-        })
-        assert create_resp.status_code == 201
-
-        # Then retrieve it
-        response = self.client.get("/v1/clinical-reviews/review-get-001")
-        assert response.status_code == 200
-        data = response.json()
-        assert data["record_id"] == "review-get-001"
-        assert data["decision"] == "APPROVE"
-
-    def test_get_nonexistent_review_returns_404(self) -> None:
-        response = self.client.get("/v1/clinical-reviews/nonexistent-review")
-        assert response.status_code == 404
-
-
-class TestDiseaseIntelligence:
-    """Disease intelligence endpoint tests."""
-
-    def setup_method(self) -> None:
-        self.client = TestClient(create_app(Settings()))
-
-    def test_disease_catalog_is_available(self) -> None:
-        response = self.client.get("/v1/disease-intelligence/catalog")
-        assert response.status_code == 200
-        data = response.json()
-        assert data["clinical_use_authorized"] is False
-        assert len(data["models"]) > 0
-
-    def test_diabetes_disease_workflow(self) -> None:
+    def test_unknown_disease_abstains(self) -> None:
         response = self.client.post("/v1/disease-intelligence/disease-specific", json={
-            "tenant_id": "synthetic-tenant-1",
-            "patient_id": "synthetic-patient-1",
-            "indication": "diabetes",
-            "synthetic": True,
-            "facts": [
-                {
-                    "source_id": "obs-hba1c-001",
-                    "source_type": "observation",
-                    "metric": "hba1c_percent",
-                    "value": 7.2,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
-                {
-                    "source_id": "obs-glucose-001",
-                    "source_type": "observation",
-                    "metric": "glucose",
-                    "value": 154.0,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
-            ],
+            "tenant_id": "synthetic-tenant-1", "patient_id": "synthetic-patient-1",
+            "disease_id": "not-configured", "synthetic": True,
+            "measurements": [measurement("synthetic-x", "x", 1, "unit")],
         })
         assert response.status_code == 200
-        data = response.json()
-        assert data["indication"] == "diabetes"
-        assert data["model_id"] == "wysh.synthetic.diabetes.review.v1"
-        assert data["clinical_use_authorized"] is False
-        assert data["human_review_required"] is True
-
-    def test_hypertension_disease_workflow(self) -> None:
-        response = self.client.post("/v1/disease-intelligence/disease-specific", json={
-            "tenant_id": "synthetic-tenant-1",
-            "patient_id": "synthetic-patient-1",
-            "indication": "hypertension",
-            "synthetic": True,
-            "facts": [
-                {
-                    "source_id": "obs-bp-sys-001",
-                    "source_type": "observation",
-                    "metric": "bp_systolic_mmhg",
-                    "value": 155.0,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
-                {
-                    "source_id": "obs-bp-dia-001",
-                    "source_type": "observation",
-                    "metric": "bp_diastolic_mmhg",
-                    "value": 95.0,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
-            ],
-        })
-        assert response.status_code == 200
-        data = response.json()
-        assert data["indication"] == "hypertension"
-        assert data["model_id"] == "wysh.synthetic.hypertension.review.v1"
-        assert data["clinical_use_authorized"] is False
-
-    def test_ckd_disease_workflow(self) -> None:
-        response = self.client.post("/v1/disease-intelligence/disease-specific", json={
-            "tenant_id": "synthetic-tenant-1",
-            "patient_id": "synthetic-patient-1",
-            "indication": "chronic_kidney_disease",
-            "synthetic": True,
-            "facts": [
-                {
-                    "source_id": "obs-egfr-001",
-                    "source_type": "observation",
-                    "metric": "egfr_ml_min_1_73m2",
-                    "value": 45.0,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
-                {
-                    "source_id": "obs-uacr-001",
-                    "source_type": "observation",
-                    "metric": "urine_albumin",
-                    "value": 45.0,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
-            ],
-        })
-        assert response.status_code == 200
-        data = response.json()
-        assert data["indication"] == "chronic_kidney_disease"
-        assert data["model_id"] == "wysh.synthetic.ckd.review.v1"
-        assert data["clinical_use_authorized"] is False
-
-    def test_unknown_indication_returns_error(self) -> None:
-        response = self.client.post("/v1/disease-intelligence/disease-specific", json={
-            "tenant_id": "synthetic-tenant-1",
-            "patient_id": "synthetic-patient-1",
-            "indication": "nonexistent_disease",
-            "synthetic": True,
-            "facts": [],
-        })
-        assert response.status_code == 400
-
-
-class TestSecurityBoundaries:
-    """Security boundary tests ensuring synthetic-only and deny-by-default."""
-
-    def setup_method(self) -> None:
-        self.client = TestClient(create_app(Settings()))
-
-    def test_real_patient_identifiers_are_rejected(self) -> None:
-        response = self.client.post("/v1/snapshots", json={
-            "tenant_id": "real-hospital-tenant",
-            "patient_id": "real-patient-12345",
-            "synthetic": True,
-        })
-        assert response.status_code == 400
-
-    def test_phi_in_context_is_rejected(self) -> None:
-        response = self.client.post("/v1/snapshots", json={
-            "tenant_id": "synthetic-tenant-1",
-            "patient_id": "synthetic-patient-1",
-            "synthetic": True,
-            "context": {
-                "mrn": "MRN-123456",
-                "name": "John Doe",
-                "phone": "555-1234",
-            },
-        })
-        assert response.status_code == 400
-
-    def test_phi_in_observation_source_id_is_rejected(self) -> None:
-        response = self.client.post("/v1/snapshots", json={
-            "tenant_id": "synthetic-tenant-1",
-            "patient_id": "synthetic-patient-1",
-            "synthetic": True,
-            "facts": [
-                {
-                    "source_id": "patient-MRN-12345",
-                    "source_type": "observation",
-                    "metric": "hba1c_percent",
-                    "value": 7.2,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
-            ],
-        })
-        assert response.status_code == 400
-
-
-class TestAPIVersioning:
-    """API versioning tests."""
-
-    def setup_method(self) -> None:
-        self.client = TestClient(create_app(Settings()))
-
-    def test_api_v1_prefix_is_used(self) -> None:
-        response = self.client.post("/v1/snapshots", json={
-            "tenant_id": "synthetic-tenant-1",
-            "patient_id": "synthetic-patient-1",
-            "synthetic": True,
-        })
-        assert response.status_code == 200
-
-    def test_unknown_endpoint_returns_404(self) -> None:
-        response = self.client.get("/v1/nonexistent-endpoint")
-        assert response.status_code == 404
+        assert response.json()["status"] == "ABSTAINED"

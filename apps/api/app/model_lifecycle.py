@@ -24,7 +24,7 @@ class ModelLifecycleStore:
         if self._registry is not None:
             return self._registry
         try:
-            payload = json.loads(self.registry_path.read_text())
+            payload = json.loads(self.registry_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
             raise GovernanceError("model registry is unavailable or invalid") from exc
         if payload.get("schema_version") != "r8e-model-registry-v1":

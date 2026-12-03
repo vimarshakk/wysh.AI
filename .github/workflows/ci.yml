@@ -33,6 +33,10 @@ jobs:
         run: |
           cd apps/cql-runtime
           npm install
+      - name: Install clinical console dependencies
+        run: |
+          cd apps/clinical-console
+          npm ci
       - name: Run Python tests
         run: |
           cd apps/api

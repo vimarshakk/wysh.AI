@@ -19,24 +19,25 @@ import statistics
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from fastapi.testclient import TestClient
 
-from app.feature_extractor import extract
+from app.config import Settings
+from app.feature_extractor import ClinicalFact, extract
+from app.main import create_app
 from app.decision_model import SystemOneDecisionModel
-from app.system_one.decision_model import SystemOneDecisionModel as SysOneDecisionModel
 
 # Reuse existing modules instead of importing from system_one_benchmark which doesn't exist
 
 
-def _make_facts() -> list[dict]:
+def _make_facts() -> list[ClinicalFact]:
     return [
-        {
-            "source_id": f"obs-{i}",
-            "source_type": "observation",
-            "metric": metric,
-            "value": value,
-            "recorded_at": "2026-01-01T00:00:00Z",
-        }
+        ClinicalFact(
+            source_id=f"obs-{i}",
+            source_type="observation",
+            metric=metric,
+            value=value,
+            recorded_at="2026-01-01T00:00:00Z",
+        )
         for i, (metric, value) in enumerate(
             [
                 ("hba1c_percent", 7.2),
@@ -92,7 +93,7 @@ def benchmark_decision_model(iterations: int = 1000) -> dict:
             indication="diabetes",
             feature_vector=feature_vector,
         )
-        decision_times = time.perf_counter() - start
+        decision_time = time.perf_counter() - start
         times.append(decision_time)
 
     times_list = times
@@ -111,17 +112,20 @@ def benchmark_decision_model(iterations: int = 1000) -> dict:
 
 def benchmark_end_to_end(iterations: int = 100) -> dict:
     """Benchmark full HTTP request/response cycle through FastAPI TestClient."""
-    from app.main import create_app
-    from app.config import Settings
-
     client = TestClient(create_app(Settings()))
 
     request_payload = {
         "tenant_id": "synthetic-tenant-1",
         "patient_id": "synthetic-patient-1",
-        "indication": "diabetes",
         "synthetic": True,
-        "facts": _make_facts(),
+        "facts": [{
+            "statement": "Synthetic benchmark evidence only.",
+            "evidence": [{
+                "source_id": "synthetic-observation-1",
+                "source_type": "observation",
+                "recorded_at": "2026-01-01T00:00:00Z",
+            }],
+        }],
     }
 
     latencies = []
@@ -155,9 +159,15 @@ def benchmark_concurrent_requests(concurrency: int = 20, total: int = 100) -> di
     request_payload = {
         "tenant_id": "synthetic-tenant-1",
         "patient_id": "synthetic-patient-1",
-        "indication": "diabetes",
         "synthetic": True,
-        "facts": _make_facts(),
+        "facts": [{
+            "statement": "Synthetic benchmark evidence only.",
+            "evidence": [{
+                "source_id": "synthetic-observation-1",
+                "source_type": "observation",
+                "recorded_at": "2026-01-01T00:00:00Z",
+            }],
+        }],
     }
 
     def single_request() -> float:
@@ -192,7 +202,12 @@ def benchmark_concurrent_requests(concurrency: int = 20, total: int = 100) -> di
     }
 
 
-def run_all_benchmarks() -> dict:
+def run_all_benchmarks(
+    iterations: int = 1000,
+    e2e_iterations: int = 100,
+    concurrency: int = 20,
+    total_concurrent: int = 100,
+) -> dict:
     """Run all benchmarks and return results."""
     print("Running wysh.AI performance benchmarks...")
     print("=" * 60)
@@ -206,7 +221,7 @@ def run_all_benchmarks() -> dict:
     }
 
     print("\nFeature Extraction Benchmark:")
-    fe = benchmark_feature_extraction()
+    fe = benchmark_feature_extraction(iterations)
     results["feature_extraction"] = fe
     print(f"  Iterations: {fe['iterations']}")
     print(f"  Avg: {fe['avg_ms']} ms")
@@ -215,7 +230,7 @@ def run_all_benchmarks() -> dict:
     print(f"  Ops/sec: {fe['ops_per_second']}")
 
     print("\nDecision Model Benchmark:")
-    dm = benchmark_decision_model()
+    dm = benchmark_decision_model(iterations)
     results["decision_model"] = dm
     print(f"  Model: {dm['model']}")
     print(f"  Iterations: {dm['iterations']}")
@@ -225,7 +240,7 @@ def run_all_benchmarks() -> dict:
     print(f"  Ops/sec: {dm['ops_per_second']}")
 
     print("\nEnd-to-End Benchmark:")
-    e2e = benchmark_end_to_end()
+    e2e = benchmark_end_to_end(e2e_iterations)
     results["end_to_end"] = e2e
     print(f"  Endpoint: {e2e['endpoint']}")
     print(f"  Iterations: {e2e['iterations']}")
@@ -235,7 +250,7 @@ def run_all_benchmarks() -> dict:
     print(f"  Ops/sec: {e2e['ops_per_second']}")
 
     print("\nConcurrent Request Benchmark:")
-    concurrent = benchmark_concurrent_requests()
+    concurrent = benchmark_concurrent_requests(concurrency, total_concurrent)
     results["concurrent"] = concurrent
     print(f"  Total requests: {concurrent['iterations']}")
     print(f"  Concurrency: {concurrent['concurrency']}")
@@ -297,12 +312,17 @@ def main() -> None:
     print(f"Total Concurrent: {args.total_concurrent}")
     print("=" * 70)
 
-    results = run_all_benchmarks()
+    results = run_all_benchmarks(
+        iterations=args.iterations,
+        e2e_iterations=args.e2e_iterations,
+        concurrency=args.concurrency,
+        total_concurrent=args.total_concurrent,
+    )
 
     output_path = Path(args.output) if args.output else None
     if output_path:
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(output_path, "w") as f:
+        with open(output_path, "w", encoding="utf-8") as f:
             json.dump(results, f, indent=2)
         print(f"\nResults saved to: {output_path}")
 

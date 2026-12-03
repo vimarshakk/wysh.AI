@@ -121,7 +121,7 @@ class SystemOneTrainingPipeline:
         test_features = self._encode_rows(encoder, test_rows)  # noqa
 
         # Deterministic head weight adjustment based on train/val performance
-        head_metrics = self._evaluate_heads(heads, train_features, val_features)
+        head_metrics = self._evaluate_heads(encoder, heads, train_features, val_features)
 
         # Stage 6: Calibration on validation set
         calibration_results = self._calibrate(rlcd, val_features)
@@ -206,6 +206,7 @@ class SystemOneTrainingPipeline:
 
     def _evaluate_heads(
         self,
+        encoder: SystemOneEncoder,
         heads: SystemOneDecisionHeads,
         train_features: list[dict[str, Any]],
         val_features: list[dict[str, Any]],
