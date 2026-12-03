@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'apps/api/app/open_dataset_governance.py'
+      - 'apps/api/app/open_dataset_artifact_verifier.py'
       - 'apps/api/tests/test_open_dataset_governance.py'
       - 'research/datasets/open-research-candidates-v1.json'
       - '.github/workflows/open-dataset-intake.yml'
