@@ -5,10 +5,20 @@ from app.config import Settings
 from app.main import create_app
 
 def payload():
-    return {"tenant_id":"synthetic-tenant-1","patient_id":"synthetic-patient-1",
-            "synthetic":True,"facts":[{"statement":"Synthetic observation",
-            "evidence":[{"source_id":"obs-1","source_type":"observation",
-                         "recorded_at":"2026-01-01T00:00:00Z"}]}]}
+    return {
+        "tenant_id": "synthetic-tenant-1",
+        "patient_id": "synthetic-patient-1",
+        "synthetic": True,
+        "facts": [{
+            "statement": "Synthetic observation",
+            "evidence": [{
+                "source_id": "obs-1",
+                "source_type": "observation",
+                "recorded_at": "2026-01-01T00:00:00Z",
+            }],
+        }],
+    }
+
 
 def test_valid_snapshot():
     client = TestClient(create_app(Settings()))
