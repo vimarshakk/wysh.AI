@@ -1,18 +1,41 @@
-"""Research-only intake policy for openly accessible datasets.
+"""Fail-closed, catalog-bound research dataset intake policy.
 
-Listing an open dataset does not grant a model training or production-use
-right.  Each candidate remains quarantined until an operator records the
-exact release, license review, checksum, and intended research protocol.
+A metadata attestation is not proof of dataset integrity. This gate checks
+release identity, asserted licensing and evidence shape only; it never
+downloads data, unlocks training, or authorizes clinical use.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from typing import Any
+from urllib.parse import urlsplit
+
+
+_SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
+_PROTOCOL = re.compile(r"^research-[A-Za-z0-9][A-Za-z0-9._-]{2,127}$")
+_ALLOWED_CATALOG = {
+    "ptb-xl-1.0.3": {
+        "source_url": "https://physionet.org/content/ptb-xl/1.0.3/",
+        "license": "CC-BY-4.0",
+        "version": "1.0.3",
+    },
+    "lidc-idri": {
+        "source_url": "https://www.cancerimagingarchive.net/collection/lidc-idri/",
+        "license": "CC-BY-3.0",
+        "version": "tcia-collection",
+    },
+    "medical-segmentation-decathlon": {
+        "source_url": "https://medicaldecathlon.com/",
+        "license": "CC-BY-SA-4.0",
+        "version": "static-release",
+    },
+}
 
 
 class OpenDatasetGovernanceError(ValueError):
-    pass
+    """Invalid registry input that cannot be associated with a dataset."""
 
 
 @dataclass(frozen=True)
@@ -35,16 +58,62 @@ REQUIRED_INTAKE_FIELDS = (
 
 
 def assess_open_dataset_candidate(candidate: dict[str, Any]) -> OpenDatasetDecision:
-    """Return a research intake decision that never enables clinical use."""
+    """Assess submitted metadata, never treating self-attestation as verification."""
+    if not isinstance(candidate, dict):
+        raise OpenDatasetGovernanceError("candidate must be an object")
     dataset_id = candidate.get("dataset_id")
-    if not isinstance(dataset_id, str) or not dataset_id:
+    if not isinstance(dataset_id, str) or not dataset_id.strip():
         raise OpenDatasetGovernanceError("dataset_id is required")
-    missing = tuple(field for field in REQUIRED_INTAKE_FIELDS if not candidate.get(field))
+
+    missing = {
+        field for field in REQUIRED_INTAKE_FIELDS
+        if candidate.get(field) is None or candidate.get(field) == ""
+    }
+    expected = _ALLOWED_CATALOG.get(dataset_id)
+    if expected is None:
+        missing.add("registered_dataset_id")
+    else:
+        for field in ("source_url", "license", "version"):
+            if candidate.get(field) != expected[field]:
+                missing.add(f"registered_{field}_match")
+
+    source = candidate.get("source_url")
+    if not isinstance(source, str):
+        missing.add("https_source_url")
+    else:
+        parts = urlsplit(source)
+        if (parts.scheme != "https" or not parts.hostname or
+                parts.username is not None or parts.password is not None):
+            missing.add("https_source_url")
+
+    checksum = candidate.get("checksum_sha256")
+    if not isinstance(checksum, str) or not _SHA256.fullmatch(checksum):
+        missing.add("valid_checksum_sha256")
+
+    protocol = candidate.get("research_protocol_id")
+    if not isinstance(protocol, str) or not _PROTOCOL.fullmatch(protocol):
+        missing.add("valid_research_protocol_id")
+
+    if candidate.get("license_reviewed") is not True:
+        missing.add("license_reviewed")
     if candidate.get("contains_patient_data") is not True:
-        missing += ("patient_data_classification",)
+        missing.add("patient_data_classification")
     if candidate.get("deidentification_terms_accepted") is not True:
-        missing += ("deidentification_terms_accepted",)
+        missing.add("deidentification_terms_accepted")
     if candidate.get("clinical_use_authorized") is not False:
-        missing += ("clinical_use_must_remain_disabled",)
-    status = "RESEARCH_INTAKE_READY" if not missing else "QUARANTINED"
-    return OpenDatasetDecision(dataset_id, status, tuple(sorted(set(missing))))
+        missing.add("clinical_use_must_remain_disabled")
+    if candidate.get("training_allowed") is True:
+        missing.add("training_must_remain_disabled")
+    if candidate.get("source_artifact_hash_verified") is not True:
+        missing.add("source_artifact_hash_verified")
+    if candidate.get("independent_license_review_evidence") is None:
+        missing.add("independent_license_review_evidence")
+
+    # Even fully populated attestations remain pending a separate, trusted
+    # evidence verifier. Callers cannot self-authorize research data access.
+    status = "EVIDENCE_SUBMITTED_UNVERIFIED" if not missing else "QUARANTINED"
+    return OpenDatasetDecision(
+        dataset_id=dataset_id,
+        status=status,
+        missing_requirements=tuple(sorted(missing)),
+    )
