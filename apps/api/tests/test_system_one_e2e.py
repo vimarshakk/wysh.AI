@@ -266,7 +266,7 @@ class TestSecurityBoundaries:
             "patient_id": "real-patient-12345",
             "synthetic": True,
         })
-        assert response.status_code == 400
+        assert response.status_code == 403
 
     def test_phi_in_context_is_rejected(self) -> None:
         response = self.client.post("/v1/snapshots", json={
@@ -288,11 +288,12 @@ class TestSecurityBoundaries:
             "synthetic": True,
             "facts": [
                 {
-                    "source_id": "patient-MRN-12345",
-                    "source_type": "observation",
-                    "metric": "hba1c_percent",
-                    "value": 7.2,
-                    "recorded_at": "2026-01-01T00:00:00Z",
+                    "statement": "Synthetic observation",
+                    "evidence": [{
+                        "source_id": "patient-MRN-12345",
+                        "source_type": "observation",
+                        "recorded_at": "2026-01-01T00:00:00Z",
+                    }],
                 },
             ],
         })
