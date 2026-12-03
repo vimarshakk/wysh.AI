@@ -9,6 +9,8 @@ All tests use synthetic-only data and respect the deny-by-default boundary.
 
 from __future__ import annotations
 
+from uuid import UUID
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -61,7 +63,7 @@ class TestClinicalSnapshotAPI:
             "patient_id": "synthetic-patient-1",
             "synthetic": True,
         })
-        assert response.status_code == 400
+        assert response.status_code == 403
 
     def test_snapshot_returns_valid_response(self) -> None:
         response = self.client.post("/v1/snapshots", json={
@@ -69,53 +71,36 @@ class TestClinicalSnapshotAPI:
             "patient_id": "synthetic-patient-1",
             "synthetic": True,
             "facts": [
-                {
-                    "source_id": "obs-glucose-001",
-                    "source_type": "observation",
-                    "metric": "glucose",
-                    "value": 154.0,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
-                {
-                    "source_id": "obs-hba1c-001",
-                    "source_type": "observation",
-                    "metric": "hba1c_percent",
-                    "value": 7.2,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
+                {"statement": "Synthetic glucose: 154.0", "evidence": [{"source_id": "obs-glucose-001", "source_type": "observation", "recorded_at": "2026-01-01T00:00:00Z"}]},
+                {"statement": "Synthetic hba1c_percent: 7.2", "evidence": [{"source_id": "obs-hba1c-001", "source_type": "observation", "recorded_at": "2026-01-01T00:00:00Z"}]},
             ],
         })
         assert response.status_code == 200
         data = response.json()
-        assert data["snapshot_id"].startswith("snapshot-")
+        assert str(UUID(data["snapshot_id"])) == data["snapshot_id"]
         assert data["patient_id"] == "synthetic-patient-1"
         assert data["tenant_id"] == "synthetic-tenant-1"
-        assert data["synthetic"] is True
+        assert data["state"] == "DRAFT"
         assert data["human_review_required"] is True
         assert data["clinical_use_authorized"] is False
         assert len(data["facts"]) == 2
 
-    def test_snapshot_provenance_is_deterministic(self) -> None:
+    def test_snapshot_preserves_evidence_across_requests(self) -> None:
         payload = {
             "tenant_id": "synthetic-tenant-1",
             "patient_id": "synthetic-patient-1",
             "synthetic": True,
             "facts": [
-                {
-                    "source_id": "obs-1",
-                    "source_type": "observation",
-                    "metric": "hba1c_percent",
-                    "value": 7.2,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
+                {"statement": "Synthetic hba1c_percent: 7.2", "evidence": [{"source_id": "obs-1", "source_type": "observation", "recorded_at": "2026-01-01T00:00:00Z"}]},
             ],
         }
         r1 = self.client.post("/v1/snapshots", json=payload)
         r2 = self.client.post("/v1/snapshots", json=payload)
         assert r1.status_code == 200
         assert r2.status_code == 200
-        assert r1.json()["decision_id"] == r2.json()["decision_id"]
-        assert r1.json()["feature_hash"] == r2.json()["feature_hash"]
+        assert r1.json()["snapshot_id"] != r2.json()["snapshot_id"]
+        assert r1.json()["facts"] == r2.json()["facts"] == payload["facts"]
+        assert r1.json()["model_id"] == r2.json()["model_id"]
 
     def test_snapshot_rejects_phi_in_context(self) -> None:
         response = self.client.post("/v1/snapshots", json={
@@ -127,7 +112,7 @@ class TestClinicalSnapshotAPI:
                 "name": "John Doe",
             },
         })
-        assert response.status_code == 400
+        assert response.status_code == 422
 
 
 class TestClinicalDecisionRouter:
