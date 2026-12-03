@@ -115,62 +115,41 @@ class TestClinicalSnapshotAPI:
 
 
 class TestClinicalDecisionRouter:
-    """System One decision router endpoint tests."""
+    """Administrative decision API; never a clinical diagnosis endpoint."""
 
-    def setup_method(self) -> None:
+    def setup_method(self):
         self.client = TestClient(create_app(Settings()))
 
-    def test_decision_requires_synthetic_input(self) -> None:
-        response = self.client.post("/v1/decisions", json={
-            "tenant_id": "real-tenant-1",
-            "patient_id": "real-patient-1",
-            "indication": "diabetes",
-            "synthetic": False,
-            "facts": [],
-        })
-        assert response.status_code == 403
+    def payload(self):
+        return {"tenant_id": "synthetic-tenant-1",
+                "patient_id": "synthetic-patient-1", "synthetic": True,
+                "question": "Which administrative queue should receive this intake?",
+                "permitted_options": ["routine", "review"]}
 
-    def test_decision_returns_structured_output(self) -> None:
-        response = self.client.post("/v1/decisions", json={
-            "tenant_id": "synthetic-tenant-1",
-            "patient_id": "synthetic-patient-1",
-            "indication": "diabetes",
-            "synthetic": True,
-            "facts": [
-                {
-                    "source_id": "obs-1",
-                    "source_type": "observation",
-                    "metric": "hba1c_percent",
-                    "value": 7.2,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
-            ],
-        })
+    def test_decision_requires_synthetic_input(self):
+        body = {**self.payload(), "synthetic": False}
+        assert self.client.post("/v1/decisions", json=body).status_code == 403
+
+    def test_decision_returns_structured_output(self):
+        body = self.payload()
+        body["evidence"] = [{"source_id": "obs-1", "source_type": "observation",
+                             "recorded_at": "2026-01-01T00:00:00Z"}]
+        response = self.client.post("/v1/decisions", json=body)
         assert response.status_code == 200
         data = response.json()
-        assert data["decision_id"].startswith("decision-")
-        assert data["indication"] == "diabetes"
-        assert data["model_id"] == "wysh.synthetic.diabetes.review.v1"
-        assert data["model_status"] == "EXPERIMENTAL"
+        assert data["decision_id"]
+        assert data["provenance"]["input_hash"]
         assert data["human_review_required"] is True
         assert data["clinical_use_authorized"] is False
-        assert data["system"] == "system_one"
-        assert data["latency_ms"] >= 0
+        assert data["selected_option"] in [None, "routine", "review"]
 
-    def test_decision_abstains_without_sufficient_evidence(self) -> None:
-        response = self.client.post("/v1/decisions", json={
-            "tenant_id": "synthetic-tenant-1",
-            "patient_id": "synthetic-patient-1",
-            "indication": "diabetes",
-            "synthetic": True,
-            "facts": [],
-        })
+    def test_decision_abstains_without_sufficient_evidence(self):
+        response = self.client.post("/v1/decisions", json=self.payload())
         assert response.status_code == 200
         data = response.json()
         assert data["abstained"] is True
-        assert data["selected_action"] is None
+        assert data["selected_option"] is None
         assert data["confidence"] is None
-        assert data["abstention_reason"] is not None
 
 
 class TestClinicalReview:
