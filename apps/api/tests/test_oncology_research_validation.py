@@ -44,21 +44,27 @@ def test_recist_candidates_pr_pd_and_new_lesion():
 
 
 def test_recist_missing_measurements_require_ne():
-    result = assess_recist_candidate([Lesion("a","lung",False,20.,None,"NOT_ASSESSED")],
-                       nadir_sum_mm=20,non_target="NONE",
-                       unequivocal_new_lesion=False,
-                       baseline_reviewed=True,followup_reviewed=True)
+    result = assess_recist_candidate(
+        [Lesion("a", "lung", False, 20., None, "NOT_ASSESSED")],
+        nadir_sum_mm=20, non_target="NONE",
+        unequivocal_new_lesion=False,
+        baseline_reviewed=True, followup_reviewed=True,
+    )
     assert result["overall_candidate"] == "NE"
 
 
 def test_registry_persists_and_prevents_cross_patient_mix(tmp_path):
     path = tmp_path/"lesions.sqlite3"
     reg = ResearchLesionRegistry(path)
-    reg.register_lesion(tenant="synthetic-t",patient="synthetic-p",lesion_id="L1",
-                        organ="lung",is_node=False)
-    digest = reg.record_review(tenant="synthetic-t",patient="synthetic-p",lesion_id="L1",
-                              study_id="S1",day=0,axis_mm=20,status="PRESENT",
-                              mask_sha256="a"*64,reviewer="synthetic-reviewer")
+    reg.register_lesion(
+        tenant="synthetic-t", patient="synthetic-p", lesion_id="L1",
+        organ="lung", is_node=False,
+    )
+    digest = reg.record_review(
+        tenant="synthetic-t", patient="synthetic-p", lesion_id="L1",
+        study_id="S1", day=0, axis_mm=20, status="PRESENT",
+        mask_sha256="a"*64, reviewer="synthetic-reviewer",
+    )
     assert len(digest) == 64
     assert ResearchLesionRegistry(path).timeline(tenant="synthetic-t",patient="synthetic-p")[0]["evidence_sha256"] == digest
     assert reg.timeline(tenant="synthetic-t",patient="synthetic-other") == []
