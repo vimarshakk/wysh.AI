@@ -9,7 +9,8 @@ from uuid import uuid4
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.exceptions import RequestValidationError
 
 from .audit import InMemoryAuditSink, new_event
 from .auth import AuthError, GatewayPrincipal, verify_bearer_token
@@ -137,6 +138,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return principal
 
     application = FastAPI(title="wysh.AI WMI-1", version="0.1.0")
+
+    @application.exception_handler(RequestValidationError)
+    async def redacted_validation_error(_request: Request, _exc: RequestValidationError):
+        # Never reflect rejected input, field names, or validator context.
+        return JSONResponse(status_code=422, content={"detail": "Invalid request schema"})
+
     application.add_middleware(
         CORSMiddleware,
         allow_origins=["http://127.0.0.1:3000", "http://localhost:3000"],
