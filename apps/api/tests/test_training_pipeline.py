@@ -36,7 +36,8 @@ def test_pipeline_public_status() -> None:
     assert status["clinical_use_authorized"] is False
     assert status["deny_by_default"] is True
     assert "load_governed_dataset" in status["stages"]
-    assert "rlcd_calibrate" in status["stages"]
+    assert "calibration_deferred" in status["stages"]
+    assert "rlcd_calibrate" not in status["stages"]
     assert "register_lifecycle" in status["stages"]
 
 
