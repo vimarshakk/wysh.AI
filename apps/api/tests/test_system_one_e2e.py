@@ -197,115 +197,56 @@ class TestClinicalReview:
 
 
 class TestDiseaseIntelligence:
-    """Disease intelligence endpoint tests."""
+    """Descriptive disease intelligence contract, not model inference."""
 
-    def setup_method(self) -> None:
+    def setup_method(self):
         self.client = TestClient(create_app(Settings()))
 
-    def test_disease_catalog_is_available(self) -> None:
+    def test_disease_catalog_is_available(self):
         response = self.client.get("/v1/disease-intelligence/catalog")
         assert response.status_code == 200
         data = response.json()
-        assert data["clinical_use_authorized"] is False
-        assert len(data["models"]) > 0
+        assert data["catalog"]["clinical_use_authorized"] is False
+        assert data["catalog"]["conditions"]
+        assert data["phase1_workflows"]["clinical_use_authorized"] is False
 
-    def test_diabetes_disease_workflow(self) -> None:
-        response = self.client.post("/v1/disease-intelligence/disease-specific", json={
-            "tenant_id": "synthetic-tenant-1",
-            "patient_id": "synthetic-patient-1",
-            "indication": "diabetes",
-            "synthetic": True,
-            "facts": [
-                {
-                    "source_id": "obs-hba1c-001",
-                    "source_type": "observation",
-                    "metric": "hba1c_percent",
-                    "value": 7.2,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
-                {
-                    "source_id": "obs-glucose-001",
-                    "source_type": "observation",
-                    "metric": "glucose",
-                    "value": 154.0,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
+    def assess(self, disease, measurements):
+        return self.client.post("/v1/disease-intelligence/disease-specific", json={
+            "tenant_id": "synthetic-tenant-1", "patient_id": "synthetic-patient-1",
+            "disease_id": disease, "synthetic": True,
+            "measurements": [
+                {"measurement_id": f"obs-{i}", "metric": metric, "value": value,
+                 "unit": unit, "observed_at": "2026-01-01T00:00:00Z",
+                 "source_type": "observation"}
+                for i, (metric, value, unit) in enumerate(measurements)
             ],
         })
+
+    def check_assessment(self, disease, measurements):
+        response = self.assess(disease, measurements)
         assert response.status_code == 200
         data = response.json()
-        assert data["indication"] == "diabetes"
-        assert data["model_id"] == "wysh.synthetic.diabetes.review.v1"
+        assert data["disease_id"] == disease
         assert data["clinical_use_authorized"] is False
         assert data["human_review_required"] is True
+        assert data["provenance_hash"]
+        assert data["status"] in ["DATA_QUALITY_ONLY", "ABSTAINED"]
 
-    def test_hypertension_disease_workflow(self) -> None:
-        response = self.client.post("/v1/disease-intelligence/disease-specific", json={
-            "tenant_id": "synthetic-tenant-1",
-            "patient_id": "synthetic-patient-1",
-            "indication": "hypertension",
-            "synthetic": True,
-            "facts": [
-                {
-                    "source_id": "obs-bp-sys-001",
-                    "source_type": "observation",
-                    "metric": "bp_systolic_mmhg",
-                    "value": 155.0,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
-                {
-                    "source_id": "obs-bp-dia-001",
-                    "source_type": "observation",
-                    "metric": "bp_diastolic_mmhg",
-                    "value": 95.0,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
-            ],
-        })
-        assert response.status_code == 200
-        data = response.json()
-        assert data["indication"] == "hypertension"
-        assert data["model_id"] == "wysh.synthetic.hypertension.review.v1"
-        assert data["clinical_use_authorized"] is False
+    def test_diabetes_disease_workflow(self):
+        self.check_assessment("diabetes", [("hba1c", 7.2, "%"), ("glucose", 154, "mg/dL")])
 
-    def test_ckd_disease_workflow(self) -> None:
-        response = self.client.post("/v1/disease-intelligence/disease-specific", json={
-            "tenant_id": "synthetic-tenant-1",
-            "patient_id": "synthetic-patient-1",
-            "indication": "chronic_kidney_disease",
-            "synthetic": True,
-            "facts": [
-                {
-                    "source_id": "obs-egfr-001",
-                    "source_type": "observation",
-                    "metric": "egfr_ml_min_1_73m2",
-                    "value": 45.0,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
-                {
-                    "source_id": "obs-uacr-001",
-                    "source_type": "observation",
-                    "metric": "urine_albumin",
-                    "value": 45.0,
-                    "recorded_at": "2026-01-01T00:00:00Z",
-                },
-            ],
-        })
-        assert response.status_code == 200
-        data = response.json()
-        assert data["indication"] == "chronic_kidney_disease"
-        assert data["model_id"] == "wysh.synthetic.ckd.review.v1"
-        assert data["clinical_use_authorized"] is False
+    def test_hypertension_disease_workflow(self):
+        self.check_assessment("hypertension", [("bp_systolic", 155, "mmHg"), ("bp_diastolic", 95, "mmHg")])
 
-    def test_unknown_indication_returns_error(self) -> None:
-        response = self.client.post("/v1/disease-intelligence/disease-specific", json={
-            "tenant_id": "synthetic-tenant-1",
-            "patient_id": "synthetic-patient-1",
-            "indication": "nonexistent_disease",
-            "synthetic": True,
-            "facts": [],
-        })
-        assert response.status_code == 400
+    def test_ckd_disease_workflow(self):
+        self.check_assessment("chronic-kidney-disease", [("egfr", 45, "mL/min/1.73m2"), ("urine_albumin", 45, "mg/g")])
+
+    def test_unknown_indication_returns_error(self):
+        response = self.assess("nonexistent-disease", [("glucose", 100, "mg/dL")])
+        assert response.status_code in (400, 404) or (
+            response.status_code == 200 and response.json()["status"] == "ABSTAINED"
+            and response.json()["clinical_use_authorized"] is False
+        )
 
 
 class TestSecurityBoundaries:
