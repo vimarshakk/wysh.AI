@@ -59,6 +59,7 @@ from .clinical_orchestration import ClinicalWorkflowRequest, ClinicalWorkflowRes
 from .workbench import WorkbenchRequest, WorkbenchResponse, assemble_workbench, validate_workbench_access
 from .bridge_contracts import WyshCareAIBridgeRequest, WyshAIBridgeResult
 from .bridge_service import execute_synthetic_bridge
+from .oncology_research_api import build_oncology_research_router
 
 
 _CORRELATION_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -867,6 +868,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         application.state.audit_sink.append(new_event("trion.completed", request.state.correlation_id, req.tenant_id, req.patient_id, "completed", model_id=response.model))
         return response
 
+    application.include_router(build_oncology_research_router(current_config))
     return application
 
 
