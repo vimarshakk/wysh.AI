@@ -1,0 +1,25 @@
+name: Open dataset intake security
+on:
+  pull_request:
+    paths:
+      - 'apps/api/app/open_dataset_governance.py'
+      - 'apps/api/tests/test_open_dataset_governance.py'
+      - 'research/datasets/open-research-candidates-v1.json'
+      - '.github/workflows/open-dataset-intake.yml'
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install API research dependencies
+        working-directory: apps/api
+        run: pip install -e '.[dev]'
+      - name: Verify dataset candidate governance without downloading datasets
+        working-directory: apps/api
+        run: python -m pytest -q tests/test_open_dataset_governance.py
