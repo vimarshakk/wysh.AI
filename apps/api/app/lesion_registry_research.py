@@ -58,9 +58,9 @@ class ResearchLesionRegistry:
         import math
         if status not in {"PRESENT", "ABSENT", "TOO_SMALL", "NOT_ASSESSED"}:
             raise ValueError("Invalid lesion status")
-        if (not study_id or not reviewer or day < 0 or
-            (axis_mm is not None and (not math.isfinite(axis_mm) or axis_mm < 0)) or
-            len(mask_sha256) != 64 or any(c not in "0123456789abcdef" for c in mask_sha256)):
+        invalid_axis = axis_mm is not None and (not math.isfinite(axis_mm) or axis_mm < 0)
+        invalid_hash = len(mask_sha256) != 64 or any(c not in "0123456789abcdef" for c in mask_sha256)
+        if not study_id or not reviewer or day < 0 or invalid_axis or invalid_hash:
             raise ValueError("Invalid reviewed observation")
         payload = {"tenant":tenant,"patient":patient,"lesion_id":lesion_id,
                    "study_id":study_id,"day":day,"axis_mm":axis_mm,"status":status,
