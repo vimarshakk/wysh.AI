@@ -16,7 +16,7 @@ LABELS = {"diabetes": "synthetic_review_required", "hypertension": "synthetic_30
 def sigmoid(z):
     return 1 / (1 + math.exp(-max(-60, min(60, z))))
 
-def train(rows, indication, seed=20261101):
+def train(rows, indication, seed=20261101, *, governed_splits=None):
     features, label = FEATURES[indication], LABELS[indication]
     splits = [[], [], []]
     for row in rows:
@@ -31,6 +31,13 @@ def train(rows, indication, seed=20261101):
             raise ValueError("Nonfinite feature")
         bucket = int(hashlib.sha256(f"{seed}:{pid}".encode()).hexdigest(), 16) % 100
         splits[0 if bucket < 60 else 1 if bucket < 80 else 2].append((x, int(y)))
+    if governed_splits is not None:
+        if set(governed_splits) != {'train', 'validation', 'test'}:
+            raise ValueError('Invalid governed split names')
+        groups = [r['patient_id'] for part in governed_splits.values() for r in part]
+        if len(groups) != len(set(groups)) or sorted(groups) != sorted(r['patient_id'] for r in rows):
+            raise ValueError('Governed split membership mismatch')
+        splits = [[([float(r[k]) for k in features], int(r[label])) for r in governed_splits[name]] for name in ('train', 'validation', 'test')]
     fit, val, test = splits
     if any(len({y for _, y in part}) != 2 for part in splits):
         raise ValueError("INSUFFICIENT_SAMPLE: every split requires both classes")
@@ -66,11 +73,18 @@ def main():
     parser.add_argument("indication", choices=FEATURES)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    root = Path(__file__).resolve().parents[3]
-    dataset = root / "research" / "datasets" / f"r8-synthetic-{args.indication}-v1.jsonl"
-    raw = dataset.read_bytes()
-    result = train([json.loads(line) for line in raw.splitlines() if line.strip()], args.indication)
-    result["dataset_sha256"] = hashlib.sha256(raw).hexdigest()
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from app.ml_governance import load_governed_dataset, deterministic_group_split, canonical_hash
+    dataset = load_governed_dataset(f"wysh.synthetic.{args.indication}.review.v1")
+    if set(dataset.feature_names) != set(FEATURES[args.indication]) or dataset.label_name != LABELS[args.indication]:
+        raise ValueError("Registered schema does not match indication")
+    result = train(dataset.rows, args.indication, governed_splits=deterministic_group_split(dataset))
+    result.update(dataset_id=dataset.dataset_id, dataset_version=dataset.version,
+                  dataset_sha256=dataset.asset_sha256, registry_sha256=dataset.registry_hash,
+                  split_policy=dataset.split_policy, evidence_status="INSUFFICIENT_SAMPLE",
+                  calibration_status="NOT_CALIBRATED")
+    result["provenance_hash"] = canonical_hash(result)
     with args.output.open("x") as f:
         json.dump(result, f, indent=2)
 
