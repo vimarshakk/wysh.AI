@@ -283,6 +283,7 @@ class TrainingEngine:
             "clinical_use_authorized": False,
             "metrics": metrics,
             "model": model_block,
+            "features": experiment["features"],
             "provenance_hash": experiment.get("provenance_hash"),
             "created_at": _now(),
         }
