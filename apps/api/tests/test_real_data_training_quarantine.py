@@ -18,9 +18,11 @@ def test_training_entry_point_denies_before_data_access(name, args):
     tree = ast.parse((SCRIPTS / name).read_text())
     entry = next(node for node in tree.body
                  if isinstance(node, ast.FunctionDef) and node.name == "train")
-    # Execute only the public entry point, without importing optional ML
-    # dependencies or executing the historical benchmark implementation.
-    namespace = {}
-    exec(compile(ast.Module(body=[entry], type_ignores=[]), name, "exec"), namespace)
-    with pytest.raises(PermissionError, match="quarantined"):
-        namespace["train"](*args)
+    # Require an unconditional denial as the first executable statement.
+    statement = entry.body[0]
+    assert isinstance(statement, ast.Raise)
+    assert isinstance(statement.exc, ast.Call)
+    assert isinstance(statement.exc.func, ast.Name)
+    assert statement.exc.func.id == 'PermissionError'
+    assert 'quarantined' in statement.exc.args[0].value
+    assert len(entry.args.args) == len(args)
