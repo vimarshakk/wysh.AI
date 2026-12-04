@@ -61,6 +61,7 @@ from .bridge_contracts import WyshCareAIBridgeRequest, WyshAIBridgeResult
 from .bridge_service import execute_synthetic_bridge
 from .oncology_research_api import build_oncology_research_router
 from .impactseg_research_api import build_impactseg_research_router
+from .research_inference_api import build_research_inference_router
 
 
 _CORRELATION_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -871,6 +872,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     application.include_router(build_oncology_research_router(current_config))
     application.include_router(build_impactseg_research_router(current_config))
+    application.include_router(build_research_inference_router(current_config))
     return application
 
 
