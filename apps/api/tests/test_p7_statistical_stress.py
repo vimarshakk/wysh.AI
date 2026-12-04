@@ -6,7 +6,7 @@ import pytest
 
 from app.research_evaluation import (
     fit_research_calibrator, apply_research_calibrator, reliability_report,
-    research_abstention, subgroup_evaluation,
+    research_abstention, subgroup_evaluation, auroc,
 )
 
 
@@ -44,3 +44,15 @@ def test_shift_and_imbalance_stress():
     assert groups["minor"]["status"] == "INSUFFICIENT_SAMPLE"
     with pytest.raises(ValueError):
         research_abstention([([float("nan")], 0.9, 1)], [0.0], [1.0])
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3, 4, 5])
+def test_rank_auroc_matches_pairwise_reference(seed):
+    rng = Random(seed)
+    labels = [0, 1] * 100
+    probabilities = [rng.randrange(11) / 10 for _ in labels]
+    positive = [p for y, p in zip(labels, probabilities) if y]
+    negative = [p for y, p in zip(labels, probabilities) if not y]
+    expected = sum((p > n) + 0.5 * (p == n) for p in positive for n in negative) / (len(positive) * len(negative))
+    assert auroc(labels, probabilities).value == pytest.approx(expected)
+    assert auroc(labels[::-1], probabilities[::-1]).value == pytest.approx(expected)
