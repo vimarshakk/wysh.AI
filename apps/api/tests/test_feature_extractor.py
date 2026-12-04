@@ -61,6 +61,20 @@ def test_too_many_facts_raises() -> None:
         extract(facts)
 
 
+@pytest.mark.parametrize("source_id", ["MRN-123456", "patient-9876543210", "john@example.com"])
+def test_fact_source_id_rejects_identifier_like_values(source_id: str) -> None:
+    with pytest.raises(ValueError, match="non-identifying"):
+        _fact(source_id, "observation", "hba1c_percent", 7.0)
+
+
+def test_fact_rejects_unknown_fields() -> None:
+    with pytest.raises(ValueError):
+        ClinicalFact(
+            source_id="obs-1", source_type="observation", metric="hba1c_percent",
+            value=7.0, recorded_at="2026-01-01T00:00:00Z", patient_name="unsafe",
+        )
+
+
 def test_binary_flags() -> None:
     facts = [_fact("cond-1", "condition", code="diabetes"), _fact("cond-2", "condition", code="hypertension")]
     vector = extract(facts)

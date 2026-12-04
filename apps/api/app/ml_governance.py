@@ -150,8 +150,8 @@ def train_baseline(dataset: GovernedDataset, *, seed: int = 20261024, epochs: in
             gradients[0] += error
             for index, feature in enumerate(features, start=1):
                 gradients[index] += error * feature
-        for index in range(len(weights)):
-            weights[index] -= learning_rate * gradients[index] / len(train_rows)
+        for index, gradient in enumerate(gradients):
+            weights[index] -= learning_rate * gradient / len(train_rows)
     metrics: dict[str, Any] = {}
     for name, rows in split.items():
         matrix, _ = _standardize(train_rows, rows, feature_names)

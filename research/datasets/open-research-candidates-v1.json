@@ -1,0 +1,37 @@
+{
+  "schema_version": "wysh-open-research-candidates-v1",
+  "policy": "candidate-only-no-download-no-training-without-intake-attestation",
+  "clinical_use_authorized": false,
+  "datasets": [
+    {
+      "dataset_id": "ptb-xl-1.0.3",
+      "source_url": "https://physionet.org/content/ptb-xl/1.0.3/",
+      "license": "CC-BY-4.0",
+      "version": "1.0.3",
+      "contains_patient_data": true,
+      "intended_research_use": "12-lead ECG benchmark research",
+      "status": "QUARANTINED_PENDING_CHECKSUM_AND_REVIEW",
+      "clinical_use_authorized": false
+    },
+    {
+      "dataset_id": "lidc-idri",
+      "source_url": "https://www.cancerimagingarchive.net/collection/lidc-idri/",
+      "license": "CC-BY-3.0",
+      "version": "tcia-collection",
+      "contains_patient_data": true,
+      "intended_research_use": "lung nodule detection and segmentation benchmark research",
+      "status": "QUARANTINED_PENDING_CHECKSUM_AND_REVIEW",
+      "clinical_use_authorized": false
+    },
+    {
+      "dataset_id": "medical-segmentation-decathlon",
+      "source_url": "https://medicaldecathlon.com/",
+      "license": "CC-BY-SA-4.0",
+      "version": "static-release",
+      "contains_patient_data": true,
+      "intended_research_use": "segmentation benchmark research",
+      "status": "QUARANTINED_PENDING_CHECKSUM_AND_REVIEW",
+      "clinical_use_authorized": false
+    }
+  ]
+}

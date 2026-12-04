@@ -145,7 +145,7 @@ def test_record_drift_evaluation() -> None:
 
 def test_get_drift_history() -> None:
     monitor = SystemOneDriftMonitor()
-    assert monitor.get_drift_history() == []
+    assert not monitor.get_drift_history()
     feature_results = [
         DriftResult(
             feature_name="hba1c",

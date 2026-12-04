@@ -101,3 +101,11 @@ def test_public_status_deny_by_default() -> None:
     assert status["deny_by_default"] is True
     assert status["human_review_required"] is True
     assert "diabetes" in status["supported_indications"]
+
+
+def test_router_never_authorizes_synthetic_output_even_if_registry_is_tampered(monkeypatch) -> None:
+    router = SystemOneRouter()
+    monkeypatch.setattr(router._lifecycle, "get", lambda _model_id: {"status": "CLINICALLY_APPROVED"})
+    decision = router.route(_request())
+    assert decision.model_status == "CLINICALLY_APPROVED"
+    assert decision.clinical_use_authorized is False

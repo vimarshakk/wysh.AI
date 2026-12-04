@@ -123,7 +123,7 @@ class SystemOneValidationHarness:
                 if isinstance(value, (int, float)):
                     facts.append(
                         ClinicalFact(
-                            source_id=f"synthetic-{key}",
+                            source_id=f"synthetic-{key.replace('_', '-')}",
                             source_type="observation",
                             metric=key,
                             value=float(value),
