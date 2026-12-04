@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime
 import hashlib
+import re
 import threading
 import time
 from dataclasses import dataclass, field
@@ -97,8 +98,8 @@ class ModelLoader:
         or the model is not clinically approved when clinical approval is
         required.
         """
-        import re
-
+        if clinical_approved:
+            raise PermissionError("clinical model loading is not authorized")
         if not re.fullmatch(r"sha256:[0-9a-f]{64}", expected_sha256):
             raise ValueError("expected_sha256 must be a sha256:<64-hex> digest")
         if not artifact_path.is_file():
@@ -154,9 +155,7 @@ class ModelLoader:
                 "loaded_count": len(self._loaded),
                 "loaded_models": self.loaded_models(),
                 "synthetic_only": True,
-                "clinical_use_authorized": any(
-                    entry["clinical_approved"] for entry in self._loaded.values()
-                ),
+                "clinical_use_authorized": False,
             }
 
 
@@ -244,6 +243,8 @@ class BackupStore:
         self._lock = threading.RLock()
 
     def backup(self, *, kind: str, payload: bytes) -> BackupArtifact:
+        if not re.fullmatch(r"[a-z][a-z0-9-]{0,31}", kind):
+            raise ValueError("invalid backup kind")
         digest_hex = hashlib.sha256(payload).hexdigest()
         artifact_id = f"backup_{kind}_{digest_hex}"
         path = self._root / f"{artifact_id}.bin"
@@ -264,13 +265,14 @@ class BackupStore:
 
     def restore(self, *, artifact_id: str) -> RestoreResult:
         with self._lock:
-            matches = list(self._root.glob(f"{artifact_id}.bin"))
-            if not matches:
+            if not re.fullmatch(r"backup_[a-z][a-z0-9-]{0,31}_[0-9a-f]{64}", artifact_id):
+                return RestoreResult(artifact_id, False, False, "invalid artifact identifier")
+            path = self._root / f"{artifact_id}.bin"
+            if path.is_symlink() or not path.is_file():
                 return RestoreResult(
                     artifact_id=artifact_id, restored=False, sha256_verified=False,
                     error="artifact not found",
                 )
-            path = matches[0]
             digest = hashlib.sha256()
             with path.open("rb") as handle:
                 for chunk in iter(lambda: handle.read(1024 * 1024), b""):
@@ -281,7 +283,7 @@ class BackupStore:
             verified = actual == expected if expected else False
             return RestoreResult(
                 artifact_id=artifact_id,
-                restored=True,
+                restored=verified,
                 sha256_verified=verified,
                 error=None if verified else "digest verification failed",
             )
