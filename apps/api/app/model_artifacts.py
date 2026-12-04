@@ -58,3 +58,31 @@ def verify_artifact(
     actual = digest.hexdigest()
     status = "VERIFIED" if actual == expected_sha256 else "HASH_MISMATCH"
     return ArtifactVerification(status, actual, expected_sha256)
+
+
+def verify_registered_research_checkpoint(
+    artifact_path: Path,
+    registry_entry: dict[str, object],
+    *,
+    artifact_root: Path,
+) -> ArtifactVerification:
+    """Verify an experimental registry entry without loading model code.
+
+    A checksum alone is insufficient: only entries explicitly constrained to
+    experimental, non-clinical use are eligible for byte-level verification.
+    The caller receives a fail-closed result and must not infer serving or
+    promotion permission from ``VERIFIED``.
+    """
+    expected = registry_entry.get("sha256")
+    status = registry_entry.get("status")
+    clinical = registry_entry.get("clinical_use_authorized")
+    model_id = registry_entry.get("id", registry_entry.get("model_id"))
+    if not isinstance(model_id, str) or not model_id:
+        return ArtifactVerification("INVALID_REGISTRY_ENTRY", None, None)
+    if not isinstance(expected, str) or not _SHA256.fullmatch(expected):
+        return ArtifactVerification("INVALID_REGISTRY_ENTRY", None, expected if isinstance(expected, str) else None)
+    if status != "EXPERIMENTAL" or clinical is not False:
+        return ArtifactVerification("REGISTRY_POLICY_REJECTED", None, expected)
+    if artifact_path.is_symlink():
+        return ArtifactVerification("ARTIFACT_UNAVAILABLE", None, expected)
+    return verify_artifact(artifact_path, expected, artifact_root=artifact_root)
