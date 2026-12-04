@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime  # noqa
-from math import isnan
+from math import isnan, isfinite
 from random import Random
 from typing import Any, Iterable
 
@@ -99,13 +99,15 @@ def auprc(labels: Iterable[int], probabilities: Iterable[float]) -> EvaluationRe
     order = sorted(range(len(ys)), key=lambda i: ps[i], reverse=True)
     tp = 0
     area = 0.0
-    previous_recall = 0.0
-    for rank, index in enumerate(order, start=1):
-        if ys[index]:
-            tp += 1
-            recall = tp / positives
-            area += (recall - previous_recall) * (tp / rank)
-            previous_recall = recall
+    rank = 0
+    while rank < len(order):
+        end = rank + 1
+        while end < len(order) and ps[order[end]] == ps[order[rank]]:
+            end += 1
+        added = sum(ys[i] for i in order[rank:end])
+        tp += added
+        area += (added / positives) * (tp / end)
+        rank = end
     return EvaluationResult("PASS", "auprc", area, sample_size=len(ys), positive_count=positives, negative_count=len(ys) - positives)
 
 
@@ -124,6 +126,8 @@ def calibration(labels: Iterable[int], probabilities: Iterable[float], bins: int
 
 def bootstrap_ci(labels: Iterable[int], probabilities: Iterable[float], metric: str = "auroc", *, seed: int = 20261024, replicates: int = 200) -> dict[str, Any]:
     ys, ps = list(labels), list(probabilities)
+    if metric not in {"auroc", "auprc"} or len(ys) != len(ps) or any(y not in (0, 1) for y in ys) or any(not 0 <= p <= 1 for p in ps) or not 20 <= replicates <= 2000:
+        return {"status": "INVALID_DATA", "reason": "Invalid bootstrap inputs"}
     if len(ys) < 30 or sum(ys) < 5 or len(ys) - sum(ys) < 5:
         return {"status": INSUFFICIENT_SAMPLE, "metric": f"{metric}_bootstrap_ci", "reason": "requires n>=30 and at least five observations in each class", "sample_size": len(ys)}
     scorer = auroc if metric == "auroc" else auprc
@@ -142,6 +146,8 @@ def bootstrap_ci(labels: Iterable[int], probabilities: Iterable[float], metric: 
 
 def subgroup_evaluation(rows: Iterable[dict[str, Any]], labels: Iterable[int], probabilities: Iterable[float], subgroup_key: str, *, minimum_n: int = 10) -> dict[str, Any]:
     rows, ys, ps = list(rows), list(labels), list(probabilities)
+    if len(rows) != len(ys) or len(ys) != len(ps) or any(y not in (0, 1) for y in ys) or any(not 0 <= p <= 1 for p in ps):
+        return {"status": "INVALID_DATA", "reason": "Invalid subgroup inputs"}
     groups: dict[str, list[int]] = {}
     for index, row in enumerate(rows):
         groups.setdefault(str(row.get(subgroup_key, "MISSING")), []).append(index)
@@ -200,7 +206,6 @@ def reliability_report(labels, probabilities):
 
 def research_abstention(rows, means, scales):
     """Training-standardized heuristic, not a validated uncertainty estimate."""
-    from math import isfinite
     if not means or len(means) != len(scales) or any(not isfinite(s) or s <= 0 for s in scales):
         raise ValueError("Invalid training scales")
     if any(not isfinite(m) for m in means):
