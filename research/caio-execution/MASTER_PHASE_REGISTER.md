@@ -3,8 +3,8 @@
 Source of truth for P0–P20 execution status. Maintained per the CAIO master execution workloop (section 11). Updated after each meaningful implementation batch.
 
 Current integration branch: `feat/p0-p8-consolidation`
-Current commit: `d3cc455 feat(p9): verify real MedGemma runtime — local Ollama inference with digest verification` (plus P9R model-agnostic registry commits)
-Local verification: 508 tests pass; objective gate `PASS_WITH_BOUNDARIES`; all bridge/WyshCare contract gates PASS; MedGemma live gate `PASS` (real inference, no fallback, digest verified).
+Current commit: `5fb136c feat(p9r): implement model-agnostic dynamic registry and capability-based routing` (plus P9R-B/C native training commits)
+Local verification: 535 tests pass; objective gate `PASS_WITH_BOUNDARIES`; all bridge/WyshCare contract gates PASS; MedGemma live gate `PASS` (real inference, no fallback, digest verified).
 
 ## Phase status summary
 
@@ -20,7 +20,9 @@ Local verification: 508 tests pass; objective gate `PASS_WITH_BOUNDARIES`; all b
 | P7 | Statistical evaluation closure | VERIFIED_SYNTHETIC_RESEARCH | tests/test_p7_*.py, artifacts/ | None (30k synthetic cohort) |
 | P8 | Authenticated research inference | IMPLEMENTED_UNVERIFIED | app/research_inference_api.py | Trained model weights |
 | P9 | Real MedGemma runtime | VERIFIED_SYNTHETIC_RESEARCH | tests/test_p9_runtime_identity.py, scripts/run_r7d_live_medgemma_gate.py, artifacts/r7-test-evidence/r7d-live-medgemma-gate.json | None (resolved — Ollama + medgemma weights available locally) |
-| P9R | Model-agnostic runtime + dynamic model registry | IMPLEMENTED_UNVERIFIED | app/model_registry.py, app/model_adapter.py, app/capability_router.py, app/model_orchestration.py, app/model_management_api.py, tests/test_model_registry.py, tests/test_model_orchestration.py, tests/test_model_management_api.py, tests/test_architecture_guard.py | None (P9R item 17 externally blocked: no additional runtime model) |
+| P9R | Model-agnostic runtime + dynamic model registry | IMPLEMENTED_UNVERIFIED | app/model_registry.py, app/model_adapter.py, app/capability_router.py, app/model_orchestration.py, app/model_management_api.py | None (P9R item 17 externally blocked: no additional runtime model) |
+| P9R-B | Configuration-driven native model development & training | IMPLEMENTED_UNVERIFIED | app/model_training.py, app/model_artifact_store.py, tests/test_model_training.py, tests/test_model_artifact_store.py | None (P9R-B item: real training on additional architectures externally blocked) |
+| P9R-C | Unified evaluation & artifact lifecycle | IMPLEMENTED_UNVERIFIED | app/model_evaluation.py, app/training_api.py, tests/test_model_evaluation.py, tests/test_training_api.py | None |
 | P10 | Medical imaging intelligence | IMPLEMENTED_UNVERIFIED | app/imaging.py, app/imaging_research.py, ... | LIDC-IDRI ingestion authorization; trained imaging weights |
 | P11 | WyshCare integration | IMPLEMENTED_UNVERIFIED | app/wyshcare_adapter.py, app/bridge_contracts.py, artifacts/integration | WyshCare repo access; FHIR/DICOM production endpoints |
 | P12 | Reliability, scalability and MLOps | IMPLEMENTED_UNVERIFIED | app/reliability.py, tests/test_reliability.py | None |

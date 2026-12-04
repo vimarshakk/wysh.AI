@@ -2,9 +2,9 @@
   "register_version": 1,
   "generated_at": "2026-12-04T00:00:00Z",
   "integration_branch": "feat/p0-p8-consolidation",
-  "integration_commit": "d3cc455",
+  "integration_commit": "5fb136c",
   "local_verification": {
-    "tests_passed": 508,
+    "tests_passed": 535,
     "objective_gate": "PASS_WITH_BOUNDARIES",
     "bridge_gates": ["wyshcare-ai-bridge-gate PASS", "wyshcare-emulator-lane PASS", "wyshcare-authorization-parity PASS", "worldclass-synthetic-e2e PASS"],
     "medgemma_gate": "PASS (real MedGemma inference, no fallback, digest verified)"
@@ -108,6 +108,24 @@
       "acceptance_criteria": ["zero source-code change to register/replace/rename a model", "capability-based routing", "multi-model orchestration (sequential/parallel/DAG)", "model management API with RBAC", "runtime adapters (Ollama, OpenAI-compatible)", "architecture guard against hardcoded model names", "artifact digest verification", "tenant isolation", "deterministic rollback", "concurrent registry updates", "fail-closed routing", "re-run 463-test baseline + new tests", "re-run all regression gates"],
       "evidence": ["app/model_registry.py", "app/model_adapter.py", "app/capability_router.py", "app/model_orchestration.py", "app/model_management_api.py", "tests/test_model_registry.py", "tests/test_model_orchestration.py", "tests/test_model_management_api.py", "tests/test_architecture_guard.py"],
       "blocker": "P9R item 17 externally blocked: no additional runtime model available for real inference of a newly registered compatible model"
+    },
+    {
+      "id": "P9R-B",
+      "title": "Configuration-driven native model development & training",
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "dependencies": ["P9R"],
+      "acceptance_criteria": ["training configuration schema (JSON)", "configuration-driven training engine", "experiment tracking", "checkpoint management", "patient-disjoint dataset splits", "synthetic-only enforcement", "deterministic dependency-free training", "content-addressed artifact storage", "model registration from training run", "training management API with RBAC"],
+      "evidence": ["app/model_training.py", "app/model_artifact_store.py", "tests/test_model_training.py", "tests/test_model_artifact_store.py", "app/training_api.py", "tests/test_training_api.py"],
+      "blocker": "Real training on additional architectures (PyTorch, etc.) externally blocked; no GPU/compute"
+    },
+    {
+      "id": "P9R-C",
+      "title": "Unified evaluation & artifact lifecycle",
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "dependencies": ["P9R", "P9R-B"],
+      "acceptance_criteria": ["classification metrics (sensitivity, specificity, PPV, NPV, accuracy, brier)", "segmentation metrics (Dice, IoU)", "content-addressed artifact storage", "SHA-256 artifact verification", "tamper-evident experiment log", "evaluation API with RBAC", "artifact integrity verification"],
+      "evidence": ["app/model_evaluation.py", "app/training_api.py", "tests/test_model_evaluation.py", "tests/test_training_api.py"],
+      "blocker": null
     },
     {
       "id": "P10",

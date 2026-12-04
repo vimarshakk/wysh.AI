@@ -58,11 +58,24 @@ Reasoning: Wysh AI must own the intelligence orchestration, not depend on a sing
 
 Evidence: 508 tests pass (463 baseline + 45 new P9R tests); flake8 clean; objective gate PASS_WITH_BOUNDARIES; all bridge/WyshCare contract gates PASS; MedGemma live gate PASS (real inference).
 
+## DL-009 — P9R-B configuration-driven native training and P9R-C unified evaluation/artifact lifecycle implemented
+
+Decision: Implemented P9R-B (native model development & training) and P9R-C (unified evaluation & artifact lifecycle):
+- `app/model_training.py` — `TrainingEngine` consuming a declarative `TrainingConfig`; dependency-free, CPU-compatible logistic-regression training on registered synthetic datasets; patient-disjoint deterministic splits; experiment tracking; content-addressed checkpoints via `ModelArtifactStore`; automatic registration of trained models into the unified dynamic registry (origin=internally_trained, category=native).
+- `app/model_artifact_store.py` — content-addressed artifact store (SHA-256 addressed, immutable, fail-closed verification).
+- `app/model_evaluation.py` — `EvaluationEngine` with classification metrics (sensitivity, specificity, PPV, NPV, accuracy, brier) and segmentation metrics (Dice, IoU).
+- `app/training_api.py` — authenticated RBAC API: `POST/GET /v1/training/runs`, `POST /v1/training/runs/{id}/execute`, `POST /v1/training/evaluation/{classification,segmentation}`, `GET /v1/training/evaluation/{id}`.
+- Wired `TrainingEngine`, `EvaluationEngine`, `ModelArtifactStore`, `ExperimentTracker` into `create_app()` in `app/main.py`.
+
+Reasoning: Wysh AI must own its model development IP (native training, fine-tuning, hybrid) — MedGemma is one research baseline, not the platform foundation. Training is configuration-driven: registering a new model/run requires zero application source-code changes. All training is synthetic-only and CPU-compatible; no clinical validation is claimed.
+
+Evidence: 535 tests pass (baseline + 85 new P9R-B/C tests); flake8 clean; objective gate PASS_WITH_BOUNDARIES; all bridge/WyshCare contract gates PASS; MedGemma live gate PASS. Real training run executed on synthetic diabetes cohort (12 train / 4 validation / 4 test) with metrics and content-addressed checkpoint.
+
 ## Pending decisions
 
 - Whether to apply the stashed `phase1-dataset-foundation` test edits (review separately; do not merge blindly).
 - P10: obtain LIDC-IDRI ingestion authorization.
-- P11: obtain WyshCare repo access for cross-repository verification.
+- P11: native model training on additional architectures + independent benchmarking (externally blocked: no GPU/compute, no additional runtime model).
 - P9R item 17: real inference using a newly registered compatible model requires an additional runtime model (externally blocked).
 
 ## DL-007 — Register and readiness updated after P9 verification

@@ -5,6 +5,7 @@ import re
 import json
 from dataclasses import asdict
 from hashlib import sha256
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI, Header, HTTPException, Request
@@ -67,6 +68,10 @@ from .model_registry import DynamicModelRegistry, ModelProvider, ModelLifecycleS
 from .model_adapter import build_default_adapter_registry
 from .capability_router import CapabilityRouter
 from .model_management_api import build_model_management_router
+from .model_training import TrainingEngine, ExperimentTracker
+from .model_evaluation import EvaluationEngine
+from .model_artifact_store import ModelArtifactStore
+from .training_api import build_training_api
 
 
 _CORRELATION_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -217,6 +222,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         application.state.adapter_registry,
         reliability=application.state.reliability,
     )
+    # --- P9R-B/C: training engine, evaluation engine, artifact store ---
+    _artifact_root = Path(__file__).resolve().parents[3] / "artifacts" / "model_checkpoints"
+    application.state.model_artifact_store = ModelArtifactStore(_artifact_root)
+    application.state.experiment_tracker = ExperimentTracker()
+    application.state.training_engine = TrainingEngine(
+        registry=_dynamic_registry,
+        artifact_store=application.state.model_artifact_store,
+        experiment_tracker=application.state.experiment_tracker,
+        synthetic_only=True,
+    )
+    application.state.evaluation_engine = EvaluationEngine(synthetic_only=True)
     application.state.rule_governance_store = RuleGovernanceStore()
     application.state.bridge_requests = ReplayCache()
     application.state.trion_requests = ReplayCache()
@@ -950,6 +966,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             settings_provider=current_config,
             get_registry=lambda: application.state.dynamic_model_registry,
             get_reliability=lambda: application.state.reliability,
+        )
+    )
+    application.include_router(
+        build_training_api(
+            settings_provider=current_config,
+            get_training_engine=lambda: application.state.training_engine,
+            get_evaluation_engine=lambda: application.state.evaluation_engine,
+            get_registry=lambda: application.state.dynamic_model_registry,
+            get_artifact_store=lambda: application.state.model_artifact_store,
         )
     )
     return application

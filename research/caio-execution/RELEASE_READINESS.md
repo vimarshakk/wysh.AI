@@ -1,10 +1,10 @@
 # Wysh AI — CAIO Release Readiness
 
-Current integration branch: `feat/p0-p8-consolidation` @ `d3cc455`
+Current integration branch: `feat/p0-p8-consolidation` @ `5fb136c`
 
 ## Release recommendation
 
-**Engineering release: NOT YET RECOMMENDED.** Baseline is green (508 tests, objective gate PASS_WITH_BOUNDARIES, bridge gates PASS, P9 MedGemma live gate PASS, P9R model-agnostic registry implemented) but P12–P20 infrastructure and P13–P14 clinical/regulatory validation remain incomplete.
+**Engineering release: NOT YET RECOMMENDED.** Baseline is green (535 tests, objective gate PASS_WITH_BOUNDARIES, bridge gates PASS, P9 MedGemma live gate PASS, P9R/P9R-B/P9R-C model-agnostic registry + native training implemented) but P10–P20 infrastructure and P13–P14 clinical/regulatory validation remain incomplete.
 
 **Clinical deployment: NO-GO.** Requires independent evidence and explicit authorization. No code, env var, registry entry, benchmark fixture, or internal approval may make the product clinically active.
 
@@ -12,7 +12,7 @@ Current integration branch: `feat/p0-p8-consolidation` @ `d3cc455`
 
 | Workstream | Phases | Readiness | Blockers |
 |------------|--------|-----------|----------|
-| Core AI (P9, P9R, P16) | P9 VERIFIED_SYNTHETIC_RESEARCH; P9R IMPLEMENTED_UNVERIFIED; P16 NOT_STARTED | P9 real MedGemma runtime verified (synthetic only); P9R dynamic registry + capability routing implemented; P16 not ready | native-speaker evaluation; P9R item 17 needs additional runtime model |
+| Core AI (P9, P9R, P9R-B, P9R-C, P16) | P9 VERIFIED_SYNTHETIC_RESEARCH; P9R IMPLEMENTED_UNVERIFIED; P9R-B IMPLEMENTED_UNVERIFIED; P9R-C IMPLEMENTED_UNVERIFIED; P16 NOT_STARTED | P9 real MedGemma runtime verified (synthetic only); P9R dynamic registry + capability routing implemented; P9R-B native training engine implemented; P9R-C evaluation engine implemented; P16 not ready | native-speaker evaluation; P9R item 17 needs additional runtime model |
 | Imaging (P10) | P10 IMPLEMENTED_UNVERIFIED | Contracts ready; no trained claims | LIDC-IDRI authorization; trained imaging weights |
 | Integration & infra (P11, P12) | P11 IMPLEMENTED_UNVERIFIED; P12 IMPLEMENTED_UNVERIFIED | Bridge contracts pass; reliability controls implemented | WyshCare repo access; MLOps load/stress testing |
 | Clinical research & governance (P13, P14, P18) | All NOT_STARTED | Not ready | Independent clinicians; regulatory review; AIKosh authorization |
@@ -44,6 +44,8 @@ Current integration branch: `feat/p0-p8-consolidation` @ `d3cc455`
 5. P14: regulatory applicability assessment; DPDP/ABDM privacy controls.
 6. P16: medical terminology normalization, code-mixed handling (English/Hindi/Telugu).
 7. P9R: complete item 17 (real inference with a newly registered compatible model) when a second runtime model becomes available; run load/stress benchmarks for the registry and router.
+8. P9R-B: native training on additional architectures (PyTorch, etc.) and independent benchmarking against MedGemma baseline (externally blocked: no GPU/compute).
+9. P9R-C: run load/stress benchmarks for the evaluation engine and artifact store.
 
 ## Revisit conditions
 

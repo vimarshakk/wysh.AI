@@ -121,6 +121,14 @@ class ModelEntry(BaseModel):
     output_schema: dict[str, Any] | None = None
     preprocessing_contract: str | None = None
     postprocessing_contract: str | None = None
+    origin: str = Field(default="external", description="internally_trained | fine_tuned | hybrid | external")
+    category: str = Field(default="external", description="native | fine_tuned | hybrid | external")
+    architecture: str | None = Field(default=None, max_length=100)
+    framework: str | None = Field(default=None, max_length=100)
+    training_config: dict[str, Any] | None = Field(default=None)
+    evaluation_results: dict[str, Any] | None = Field(default=None)
+    checkpoint_ref: str | None = Field(default=None, description="Content-addressed checkpoint digest")
+    model_id: str | None = Field(default=None, description="Owner-assigned model id (e.g. wysh-segment-001)")
     resource_requirements: ModelResourceRequirements = Field(default_factory=ModelResourceRequirements)
     licensing: ModelLicensing = Field(default_factory=ModelLicensing)
     provenance: ModelProvenance = Field(default_factory=ModelProvenance)
