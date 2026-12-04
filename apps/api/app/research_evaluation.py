@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime  # noqa
-from math import isnan, isfinite
+from math import isnan, isfinite, exp, log
 from random import Random
 from typing import Any, Iterable
 
@@ -225,3 +225,36 @@ def research_abstention(rows, means, scales):
     return {"n": total, "ood_flagged": shifted, "ambiguous": ambiguous, "accepted": accepted,
             "coverage": accepted / total if total else None, "selective_error": errors / accepted if accepted else None,
             "z_limit": 4, "ambiguity_interval": [0.4, 0.6], "clinical_use_authorized": False}
+
+
+def fit_research_calibrator(labels, probabilities):
+    """Fit regularized sigmoid calibration on validation predictions only."""
+    ys, ps = list(labels), list(probabilities)
+    if len(ys) != len(ps) or any(y not in (0, 1) for y in ys) or any(not 0 <= p <= 1 for p in ps):
+        raise ValueError("Invalid calibration inputs")
+    if len(ys) < 100 or min(sum(ys), len(ys) - sum(ys)) < 20:
+        return {"status": INSUFFICIENT_SAMPLE, "clinical_use_authorized": False}
+    logits = [log(max(1e-6, min(1 - 1e-6, p)) / (1 - max(1e-6, min(1 - 1e-6, p)))) for p in ps]
+    intercept, slope = 0.0, 1.0
+    for _ in range(500):
+        errors = [1 / (1 + exp(-max(-40, min(40, intercept + slope * x)))) - y for x, y in zip(logits, ys)]
+        intercept -= 0.01 * sum(errors) / len(ys)
+        slope -= 0.01 * (sum(e * x for e, x in zip(errors, logits)) / len(ys) + 0.01 * (slope - 1))
+    return {"status": "RESEARCH_FITTED", "intercept": intercept, "slope": slope,
+            "fit_n": len(ys), "clinical_use_authorized": False}
+
+
+def apply_research_calibrator(probabilities, fitted):
+    """Apply frozen validation-fit parameters without accessing test labels."""
+    if fitted.get("status") != "RESEARCH_FITTED" or fitted.get("clinical_use_authorized") is not False:
+        raise ValueError("Calibration fit unavailable")
+    intercept, slope = fitted["intercept"], fitted["slope"]
+    if not isfinite(intercept) or not isfinite(slope):
+        raise ValueError("Invalid calibration parameters")
+    result = []
+    for p in probabilities:
+        if not 0 <= p <= 1:
+            raise ValueError("Invalid probability")
+        p = max(1e-6, min(1 - 1e-6, p))
+        result.append(1 / (1 + exp(-max(-40, min(40, intercept + slope * log(p / (1 - p)))))))
+    return result
