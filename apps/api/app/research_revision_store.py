@@ -96,3 +96,27 @@ class ResearchRevisionStore:
         with sqlite3.connect(self.database) as conn:
             row = conn.execute("SELECT revision FROM selected WHERE model=?", (model,)).fetchone()
             return row[0] if row else None
+
+    def reconcile(self, trusted_keys: Mapping[str, Ed25519PublicKey]) -> list[dict[str, object]]:
+        """Read-only inventory of registered revisions; never authorizes serving."""
+        with sqlite3.connect(self.database) as conn:
+            rows = conn.execute(
+                "SELECT r.model, r.revision, r.manifest, r.signature, r.revoked, "
+                "CASE WHEN s.revision=r.revision THEN 1 ELSE 0 END "
+                "FROM revisions r LEFT JOIN selected s ON s.model=r.model "
+                "ORDER BY r.model, r.revision"
+            ).fetchall()
+        report = []
+        for model, revision, manifest, signature, revoked, selected in rows:
+            status = "REVOKED" if revoked else "VERIFIED"
+            if not revoked:
+                try:
+                    self._verify(json.loads(manifest), signature, model, revision, trusted_keys)
+                except (ValueError, TypeError, AttributeError, OSError):
+                    status = "VERIFICATION_FAILED"
+            report.append({
+                "model_id": model, "revision": revision, "selected": bool(selected),
+                "status": status, "clinical_use_authorized": False,
+                "serving_authorized": False,
+            })
+        return report
