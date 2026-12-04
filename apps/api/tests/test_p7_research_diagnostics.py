@@ -3,6 +3,7 @@ import pytest
 
 from app.research_evaluation import (
     auprc, bootstrap_ci, reliability_report, research_abstention, subgroup_evaluation,
+    fit_research_calibrator, apply_research_calibrator,
 )
 
 
@@ -34,3 +35,16 @@ def test_abstention_reports_coverage_and_selective_error():
 def test_invalid_evaluation_alignment():
     assert bootstrap_ci([0, 1] * 20, [0.5])["status"] == "INVALID_DATA"
     assert subgroup_evaluation([], [1], [0.5], "group")["status"] == "INVALID_DATA"
+
+
+def test_calibration_fit_and_frozen_application():
+    labels = [0, 1] * 60
+    probabilities = [0.3, 0.7] * 60
+    fitted = fit_research_calibrator(labels, probabilities)
+    assert fitted["status"] == "RESEARCH_FITTED"
+    assert fitted["clinical_use_authorized"] is False
+    calibrated = apply_research_calibrator(probabilities, fitted)
+    assert sum((p-y)**2 for p, y in zip(calibrated, labels)) < sum((p-y)**2 for p, y in zip(probabilities, labels))
+    assert fit_research_calibrator([0, 1], [0.3, 0.7])["status"] == "INSUFFICIENT_SAMPLE"
+    with pytest.raises(ValueError):
+        apply_research_calibrator([float("nan")], fitted)
