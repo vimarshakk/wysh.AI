@@ -71,8 +71,10 @@ def _historical_benchmark(root, output):
               "checkpoint_sha256":hashlib.sha256(checkpoint.read_bytes()).hexdigest(),
               "train_n":int(train_idx.sum()), "validation":evaluate(val_idx), "test":evaluate(test_idx),
               "patient_overlap":0,"clinical_use_authorized":False,"wearable_use_authorized":False,
-              "status":"EXPERIMENTAL","limitations":["Historical diagnostic labels, not acute MI diagnosis",
-                             "No independent external validation","12-lead only"]}
+              "status":"EXPERIMENTAL","limitations":[
+                  "Historical diagnostic labels, not acute MI diagnosis",
+                  "No independent external validation", "12-lead only"
+              ]}
     (output/"report.json").write_text(json.dumps(report,indent=2))
 
 
