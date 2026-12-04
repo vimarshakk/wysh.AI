@@ -5,11 +5,17 @@ on:
     paths:
       - 'apps/api/app/research_evaluation.py'
       - 'apps/api/scripts/train_supervised_baseline_v2.py'
+      - 'apps/api/scripts/generate_p7_synthetic_cohorts.py'
+      - 'apps/api/scripts/evaluate_p7_cohorts.py'
+      - 'apps/api/tests/test_p7_statistical_stress.py'
       - 'apps/api/tests/test_p7_research_diagnostics.py'
       - '.github/workflows/research-training-v2.yml'
   pull_request:
     paths:
       - 'apps/api/scripts/train_supervised_baseline_v2.py'
+      - 'apps/api/scripts/generate_p7_synthetic_cohorts.py'
+      - 'apps/api/scripts/evaluate_p7_cohorts.py'
+      - 'apps/api/tests/test_p7_statistical_stress.py'
       - 'apps/api/tests/test_supervised_baseline_v2.py'
       - 'apps/api/app/ml_governance.py'
       - 'apps/api/app/research_evaluation.py'
@@ -32,7 +38,7 @@ jobs:
         run: pip install -e '.[dev]'
       - name: Run supervised baseline isolated tests
         working-directory: apps/api
-        run: pytest -q tests/test_supervised_baseline_v2.py tests/test_p7_research_diagnostics.py
+        run: pytest -q tests/test_supervised_baseline_v2.py tests/test_p7_research_diagnostics.py tests/test_p7_statistical_stress.py
       - name: Execute governed synthetic baseline for three indications
         shell: bash
         run: |
@@ -77,4 +83,33 @@ jobs:
         with:
           name: wysh-supervised-synthetic-research-v2
           path: /tmp/wysh-research-v2/*.json
+          retention-days: 14
+      - name: Generate and evaluate expanded synthetic cohorts
+        env:
+          PYTHONPATH: apps/api
+        run: |
+          set -euo pipefail
+          python apps/api/scripts/generate_p7_synthetic_cohorts.py --output /tmp/wysh-p7-cohorts
+          python apps/api/scripts/evaluate_p7_cohorts.py --input /tmp/wysh-p7-cohorts --output /tmp/wysh-p7-reports
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          reports = list(Path('/tmp/wysh-p7-reports').glob('*.json'))
+          assert len(reports) == 3
+          for path in reports:
+              r = json.loads(path.read_text())
+              assert r['train_count'] == 6000
+              assert r['validation']['n'] == r['test']['n'] == 2000
+              assert r['synthetic_only'] and not r['clinical_use_authorized']
+              assert r['calibration_evidence']['fit']['status'] == 'RESEARCH_FITTED'
+              assert r['test']['auroc_ci']['status'] == 'PASS'
+              assert 0 <= r['test']['abstention']['coverage'] <= 1
+          PY
+      - name: Preserve expanded cohort evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: wysh-p7-expanded-synthetic-evidence
+          path: |
+            /tmp/wysh-p7-cohorts/manifest.json
+            /tmp/wysh-p7-reports/*.json
           retention-days: 14
