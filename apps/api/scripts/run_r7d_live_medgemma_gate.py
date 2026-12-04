@@ -54,6 +54,8 @@ def runtime_digest(settings):
         if len(matches) != 1:
             return None
         digest = matches[0].get("digest", "")
+        if not digest.startswith("sha256:"):
+            digest = "sha256:" + digest
         return digest if re.fullmatch(r"sha256:[0-9a-f]{64}", digest) else None
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None

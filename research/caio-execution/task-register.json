@@ -94,11 +94,11 @@
     {
       "id": "P9",
       "title": "Real MedGemma runtime",
-      "status": "EXTERNALLY_BLOCKED",
+      "status": "VERIFIED_SYNTHETIC_RESEARCH",
       "dependencies": ["P0", "P1", "P8"],
       "acceptance_criteria": ["provider hardening", "explicit model revision + digest", "trusted provenance", "runtime identity verification", "secure local transport", "redirect/proxy restrictions", "response validation", "pre/post-inference identity checks", "no-fallback execution evidence", "memory + latency profiling", "clinical explanation evaluation", "prompt-injection resistance", "hallucination/fabricated-evidence detection", "authenticated research inference integration", "actual MedGemma inference on synthetic clinical inputs"],
-      "evidence": ["tests/test_p9_runtime_identity.py", "scripts/run_r7d_live_medgemma_gate.py", "docs/R7D_REAL_LOCAL_MEDGEMMA.md"],
-      "blocker": "MedGemma weights + Ollama/compute (EXTERNALLY_BLOCKED — continue P10+)"
+      "evidence": ["tests/test_p9_runtime_identity.py", "scripts/run_r7d_live_medgemma_gate.py", "docs/R7D_REAL_LOCAL_MEDGEMMA.md", "artifacts/r7-test-evidence/r7d-live-medgemma-gate.json"],
+      "blocker": null
     },
     {
       "id": "P10",

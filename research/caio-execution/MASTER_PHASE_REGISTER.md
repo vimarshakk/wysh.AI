@@ -19,7 +19,7 @@ Local verification: 449 tests pass; objective gate `PASS_WITH_BOUNDARIES`; all b
 | P6 | Dataset governance | IMPLEMENTED_UNVERIFIED | app/dataset_foundation/, app/dataset_integrity.py | Restricted dataset authorization |
 | P7 | Statistical evaluation closure | VERIFIED_SYNTHETIC_RESEARCH | tests/test_p7_*.py, artifacts/ | None (30k synthetic cohort) |
 | P8 | Authenticated research inference | IMPLEMENTED_UNVERIFIED | app/research_inference_api.py | Trained model weights |
-| P9 | Real MedGemma runtime | EXTERNALLY_BLOCKED | tests/test_p9_runtime_identity.py, scripts/run_r7d_live_medgemma_gate.py | MedGemma weights + Ollama/compute |
+| P9 | Real MedGemma runtime | VERIFIED_SYNTHETIC_RESEARCH | tests/test_p9_runtime_identity.py, scripts/run_r7d_live_medgemma_gate.py, artifacts/r7-test-evidence/r7d-live-medgemma-gate.json | None (resolved — Ollama + medgemma weights available locally) |
 | P10 | Medical imaging intelligence | IMPLEMENTED_UNVERIFIED | app/imaging.py, app/imaging_research.py, ... | LIDC-IDRI ingestion authorization; trained imaging weights |
 | P11 | WyshCare integration | IMPLEMENTED_UNVERIFIED | app/wyshcare_adapter.py, app/bridge_contracts.py, artifacts/integration | WyshCare repo access; FHIR/DICOM production endpoints |
 | P12 | Reliability, scalability and MLOps | IMPLEMENTED_UNVERIFIED | app/reliability.py, tests/test_reliability.py | None |

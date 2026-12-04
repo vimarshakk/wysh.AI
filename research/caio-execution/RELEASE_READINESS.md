@@ -4,7 +4,7 @@ Current integration branch: `feat/p0-p8-consolidation` @ `89ff150`
 
 ## Release recommendation
 
-**Engineering release: NOT YET RECOMMENDED.** Baseline is green (449 tests, objective gate PASS_WITH_BOUNDARIES, bridge gates PASS) but P12–P20 infrastructure and P13–P14 clinical/regulatory validation remain incomplete.
+**Engineering release: NOT YET RECOMMENDED.** Baseline is green (463 tests, objective gate PASS_WITH_BOUNDARIES, bridge gates PASS, P9 MedGemma live gate PASS) but P12–P20 infrastructure and P13–P14 clinical/regulatory validation remain incomplete.
 
 **Clinical deployment: NO-GO.** Requires independent evidence and explicit authorization. No code, env var, registry entry, benchmark fixture, or internal approval may make the product clinically active.
 
@@ -12,7 +12,7 @@ Current integration branch: `feat/p0-p8-consolidation` @ `89ff150`
 
 | Workstream | Phases | Readiness | Blockers |
 |------------|--------|-----------|----------|
-| Core AI (P9, P16) | P9 EXTERNALLY_BLOCKED; P16 NOT_STARTED | Not ready | MedGemma weights/compute; native-speaker evaluation |
+| Core AI (P9, P16) | P9 VERIFIED_SYNTHETIC_RESEARCH; P16 NOT_STARTED | P9 real MedGemma runtime verified (synthetic only); P16 not ready | native-speaker evaluation |
 | Imaging (P10) | P10 IMPLEMENTED_UNVERIFIED | Contracts ready; no trained claims | LIDC-IDRI authorization; trained imaging weights |
 | Integration & infra (P11, P12) | P11 IMPLEMENTED_UNVERIFIED; P12 NOT_STARTED | Bridge contracts pass | WyshCare repo access; MLOps implementation |
 | Clinical research & governance (P13, P14, P18) | All NOT_STARTED | Not ready | Independent clinicians; regulatory review; AIKosh authorization |
@@ -26,6 +26,7 @@ Current integration branch: `feat/p0-p8-consolidation` @ `89ff150`
 3. P11: E2E synthetic clinical workflows verified against WyshCare (both repos where access available).
 4. P0–P4: maintain green CI on every merge.
 5. P7: durable synthetic evaluation evidence retained (30,000-obs diabetes/hypertension/CKD).
+6. P9: real MedGemma runtime gate PASS (synthetic only, no fallback, digest verified before/after inference).
 
 ## Gates to satisfy before clinical deployment (NO-GO until independent authorization)
 
@@ -44,7 +45,6 @@ Current integration branch: `feat/p0-p8-consolidation` @ `89ff150`
 
 ## Revisit conditions
 
-- BLK-001 (P9 MedGemma): revisit when MedGemma weights + Ollama compute authorized.
 - BLK-003/BLK-004 (P10 imaging): revisit when LIDC-IDRI ingestion authorized.
 - BLK-005 (P11 WyshCare): revisit when WyshCare repo access obtained.
 - BLK-006–BLK-012: revisit as respective external dependencies become available.

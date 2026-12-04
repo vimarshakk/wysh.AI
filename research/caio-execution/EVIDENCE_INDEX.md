@@ -14,7 +14,7 @@ Current integration branch: `feat/p0-p8-consolidation` @ `89ff150`
 | WyshCare emulator lane | `artifacts/integration/wyshcare-emulator-lane.json` | PASS | `scripts/run_wyshcare_emulator_lane.py` |
 | Authorization parity gate | `artifacts/integration/wyshcare-authorization-parity.json` | PASS | `scripts/run_wyshcare_authorization_parity_gate.py` |
 | World-class synthetic E2E | inline (worldclass-synthetic-e2e) | PASS | `scripts/run_worldclass_synthetic_e2e.py` |
-| MedGemma live gate (R7D) | `artifacts/r7-test-evidence/r7d-live-medgemma-gate.json` | BLOCKED (exit 2) | No Ollama/weights; no fallback; externally blocked |
+| MedGemma live gate (R7D) | `artifacts/r7-test-evidence/r7d-live-medgemma-gate.json` | PASS | Real MedGemma inference on synthetic clinical inputs; no fallback; digest verified before/after |
 
 ## P0–P8 closure evidence
 
@@ -30,7 +30,7 @@ Current integration branch: `feat/p0-p8-consolidation` @ `89ff150`
 
 | Phase | Key evidence files | Status |
 |-------|-------------------|--------|
-| P9 | `tests/test_p9_runtime_identity.py`, `scripts/run_r7d_live_medgemma_gate.py`, `docs/R7D_REAL_LOCAL_MEDGEMMA.md` | EXTERNALLY_BLOCKED |
+| P9 | `tests/test_p9_runtime_identity.py`, `scripts/run_r7d_live_medgemma_gate.py`, `docs/R7D_REAL_LOCAL_MEDGEMMA.md`, `artifacts/r7-test-evidence/r7d-live-medgemma-gate.json` | VERIFIED_SYNTHETIC_RESEARCH |
 | P10 | `app/imaging.py`, `app/imaging_research.py`, `app/imaging_infrastructure.py`, `app/longitudinal_imaging_agent.py`, `app/lesion_measurement.py`, `app/lesion_registry_research.py`, `app/impactseg_research.py`, `app/indian_imaging_finetuning.py`, `app/independent_imaging_validation.py`, `app/recist_research.py`, `tests/test_r9_imaging.py`, `tests/test_imaging_tool_executor.py`, `tests/test_longitudinal_imaging_agent.py`, `tests/test_impactseg_research.py`, `tests/test_imaging_benchmark_metrics.py`, `tests/test_indian_imaging_validation_gates.py`, `scripts/run_imaging_contract_e2e.py`, `scripts/run_synthetic_imaging_benchmark.py` | IMPLEMENTED_UNVERIFIED |
 | P11 | `app/wyshcare_adapter.py`, `app/trion.py`, `app/trion_contract.py`, `app/bridge_contracts.py`, `app/bridge_service.py`, `app/interop_adapters.py`, `app/interoperability_contracts.py`, `app/fhir_adapter.py`, `tests/test_wyshcare_adapter.py`, `tests/test_bridge_api.py`, `tests/test_bridge_contracts.py`, `tests/test_console_contracts.py`, `artifacts/integration/*.json` | IMPLEMENTED_UNVERIFIED |
 | P12 | none yet | NOT_STARTED |
