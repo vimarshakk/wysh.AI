@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.audit import InMemoryAuditSink
 from app.auth import make_test_token
+from app.registry import load_registry
 from app.research_inference_api import build_research_inference_router
 
 
@@ -17,6 +18,7 @@ def test_research_fixture_boundary():
     )
     app = FastAPI()
     app.state.audit_sink = InMemoryAuditSink()
+    app.state.model_registry = load_registry()
 
     @app.middleware("http")
     async def correlation(request, call_next):
@@ -46,6 +48,14 @@ def test_research_fixture_boundary():
     assert response.json()["writeback_allowed"] is False
     assert len(app.state.audit_sink.events) == 1
     assert app.state.audit_sink.chain_is_valid()
+    entry = next(item for item in app.state.model_registry.models
+                 if item.id == body["model_id"])
+    entry.enabled = False
+    assert client.post(path, json=body, headers=headers).status_code == 403
+    entry.enabled = True
+    entry.clinical_approved = True
+    assert client.post(path, json=body, headers=headers).status_code == 403
+    entry.clinical_approved = False
     settings.enabled_model_ids = []
     assert client.post(path, json=body, headers=headers).status_code == 403
     settings.environment = "production"
