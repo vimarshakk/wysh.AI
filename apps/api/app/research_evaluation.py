@@ -84,10 +84,21 @@ def auroc(labels: Iterable[int], probabilities: Iterable[float]) -> EvaluationRe
     bad = _ready("auroc", ys, 30) if len(ys) == len(ps) else _insufficient("auroc", ys, "labels and probabilities must be aligned")
     if bad:
         return bad
-    positives = [p for y, p in zip(ys, ps) if y == 1]
-    negatives = [p for y, p in zip(ys, ps) if y == 0]
-    wins = sum(1 if p > n else 0.5 if p == n else 0 for p in positives for n in negatives)
-    return EvaluationResult("PASS", "auroc", wins / (len(positives) * len(negatives)), sample_size=len(ys), positive_count=len(positives), negative_count=len(negatives))
+    positives, negatives = _counts(ys)
+    ordered = sorted(zip(ps, ys))
+    wins = 0.0
+    negatives_seen = 0
+    start = 0
+    while start < len(ordered):
+        end = start + 1
+        while end < len(ordered) and ordered[end][0] == ordered[start][0]:
+            end += 1
+        positive_ties = sum(y for _, y in ordered[start:end])
+        negative_ties = end - start - positive_ties
+        wins += positive_ties * (negatives_seen + 0.5 * negative_ties)
+        negatives_seen += negative_ties
+        start = end
+    return EvaluationResult("PASS", "auroc", wins / (positives * negatives), sample_size=len(ys), positive_count=positives, negative_count=negatives)
 
 
 def auprc(labels: Iterable[int], probabilities: Iterable[float]) -> EvaluationResult:
