@@ -49,6 +49,7 @@ from .terminology import TerminologyValidationRequest, TerminologyValidationResp
 from .console_contracts import EvaluationStatus, SyntheticPatientCase, SyntheticPatientIndex, SyntheticPatientSummary, load_evaluation_status, load_synthetic_cases
 from .review_contracts import ClinicalReviewCreateRequest, ClinicalReviewDecisionRequest, ClinicalReviewEventResponse, ClinicalReviewResponse
 from .review_store import ClinicalReview, ReviewConflict, ReviewNotFound, ReviewStore
+from .reliability import ReliabilityController, reliability_config_from_settings
 from .replay_cache import ReplayCache
 from .verified_calculations import CalculationRequest, VerifiedCalculationResponse, calculate
 from .disease_specific_intelligence import DiseaseSpecificRequest, DiseaseSpecificResponse, evaluate as evaluate_disease_specific
@@ -151,6 +152,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.model_registry = load_registry()
     application.state.capability_catalog = load_capability_catalog()
     application.state.metrics = Metrics()
+    application.state.reliability = ReliabilityController(reliability_config_from_settings(config))
     application.state.review_store = ReviewStore()
     application.state.rule_governance_store = RuleGovernanceStore()
     application.state.bridge_requests = ReplayCache()
@@ -282,6 +284,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ],
             "clinical_use_authorized": False,
         }
+
+    @application.get("/v1/reliability/status")
+
+    def reliability_status():  # noqa
+        """Expose redacted reliability control state. Synthetic-only; no clinical use."""
+        controller: ReliabilityController = application.state.reliability
+        return controller.status()
 
     @application.get("/v1/capabilities")
 

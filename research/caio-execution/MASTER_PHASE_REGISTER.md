@@ -22,7 +22,7 @@ Local verification: 449 tests pass; objective gate `PASS_WITH_BOUNDARIES`; all b
 | P9 | Real MedGemma runtime | EXTERNALLY_BLOCKED | tests/test_p9_runtime_identity.py, scripts/run_r7d_live_medgemma_gate.py | MedGemma weights + Ollama/compute |
 | P10 | Medical imaging intelligence | IMPLEMENTED_UNVERIFIED | app/imaging.py, app/imaging_research.py, ... | LIDC-IDRI ingestion authorization; trained imaging weights |
 | P11 | WyshCare integration | IMPLEMENTED_UNVERIFIED | app/wyshcare_adapter.py, app/bridge_contracts.py, artifacts/integration | WyshCare repo access; FHIR/DICOM production endpoints |
-| P12 | Reliability, scalability and MLOps | NOT_STARTED | None | None |
+| P12 | Reliability, scalability and MLOps | IMPLEMENTED_UNVERIFIED | app/reliability.py, tests/test_reliability.py | None |
 | P13 | Independent clinical validation | NOT_STARTED | docs/CLINICAL_READINESS.md | Independent clinician participation |
 | P14 | Regulatory, privacy and AI governance | NOT_STARTED | docs/regulatory/, docs/SECURITY.md | Independent regulatory review |
 | P15 | Wearable and physiological intelligence | NOT_STARTED | None | Approved ECG/PPG datasets; wearable hardware |

@@ -121,10 +121,10 @@
     {
       "id": "P12",
       "title": "Reliability, scalability and MLOps",
-      "status": "NOT_STARTED",
+      "status": "IMPLEMENTED_UNVERIFIED",
       "dependencies": ["P3", "P8"],
       "acceptance_criteria": ["model-serving architecture", "resource-aware scheduling", "request queues", "concurrency controls", "rate limiting", "loading/unloading", "safe caching", "distributed tracing", "metrics/observability", "structured logging", "health/readiness probes", "circuit breakers", "failure recovery", "backup/restore", "disaster recovery", "incident response", "load/stress testing", "capacity planning", "benchmark actual throughput/latency/memory/failure rates"],
-      "evidence": [],
+      "evidence": ["app/reliability.py", "tests/test_reliability.py", "app/ml_operations.py", "app/ml_governance.py", "tests/test_ml_operations.py", "tests/test_model_readiness.py"],
       "blocker": null
     },
     {
