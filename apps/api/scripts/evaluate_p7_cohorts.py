@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 
 from generate_p7_synthetic_cohorts import PARAMETERS, VERSION, SEED, generate
-from train_supervised_baseline_v2 import train
+from train_supervised_baseline_v2 import train, FEATURES
+from app.ml_governance import canonical_hash
 
 
 def main():
@@ -29,10 +30,20 @@ def main():
         if [len(part) for part in splits.values()] != [6000, 2000, 2000]:
             raise ValueError("Unexpected partition sizes")
         result = train(rows, indication, governed_splits=splits)
+        missing_fixture = dict(splits["test"][0])
+        del missing_fixture[FEATURES[indication][0]]
+        try:
+            train([missing_fixture], indication)
+        except (KeyError, ValueError):
+            result["missing_feature_gate"] = "REJECTED"
+        else:
+            raise ValueError("Missing feature accepted")
+        result["split_sha256"] = canonical_hash({name: [r["patient_id"] for r in part] for name, part in splits.items()})
         result.update(dataset_sha256=entry["sha256"], dataset_version=VERSION,
                       generator_seed=SEED, evidence_status="SYNTHETIC_ENGINEERING_ONLY")
         if result["clinical_use_authorized"] is not False:
             raise ValueError("Clinical authorization prohibited")
+        result["provenance_hash"] = canonical_hash(result)
         (args.output / f"{indication}.json").write_text(json.dumps(result, indent=2, allow_nan=False))
 
 
