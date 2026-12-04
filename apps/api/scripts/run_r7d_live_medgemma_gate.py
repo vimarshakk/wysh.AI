@@ -72,7 +72,7 @@ def main() -> int:
     output = ROOT / "artifacts" / "r7-test-evidence" / "r7d-live-medgemma-gate.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     if not requested_model or requested_model.endswith(":latest") or not re.fullmatch(r"sha256:[0-9a-f]{64}", expected_digest):
-        evidence = {"milestone": "R7D", "status": "BLOCKED", "reason": "Explicit non-latest model and expected SHA-256 digest required", "synthetic_only": True, "clinical_use_authorized": False}
+        evidence = {"milestone": "R7D", "status": "BLOCKED", "reason": "Explicit non-latest model and expected SHA-256 digest required", "synthetic_only": True, "clinical_use_authorized": False, "fallback_used": False}
         output.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
         return 2
     before_digest = runtime_digest(settings)
@@ -100,7 +100,22 @@ def main() -> int:
     after_digest = runtime_digest(settings)
     checks["model_digest_verified"] = before_digest == after_digest == expected_digest
     gate_status = "PASS" if all(checks.values()) else ("BLOCKED" if workflow_status == "MODEL_UNAVAILABLE" else "FAIL")
-    evidence = {"milestone": "R7D", "status": gate_status, "model_id": requested_model, "configured_model_version": settings.medgemma_model_version, "expected_model_digest": expected_digest, "model_digest_verified": checks["model_digest_verified"], "runtime_digest_before": before_digest, "runtime_digest_after": after_digest, "checks": checks, "workflow_status": workflow_status, "model_stage_reasons": stage_reasons, "safety_findings": body.get("safety", {}).get("findings", []), "latency_ms": telemetry.get("latency_ms"), "schema_validated": telemetry.get("schema_validated"), "synthetic_only": True, "fallback_used": False}
+    evidence = {"milestone": "R7D",
+        "status": gate_status,
+        "model_id": requested_model,
+        "configured_model_version": settings.medgemma_model_version,
+        "expected_model_digest": expected_digest,
+        "model_digest_verified": checks["model_digest_verified"],
+        "runtime_digest_before": before_digest,
+        "runtime_digest_after": after_digest,
+        "checks": checks,
+        "workflow_status": workflow_status,
+        "model_stage_reasons": stage_reasons,
+        "safety_findings": body.get("safety", {}).get("findings", []),
+        "latency_ms": telemetry.get("latency_ms"),
+        "schema_validated": telemetry.get("schema_validated"),
+        "synthetic_only": True,
+        "fallback_used": False}
     output.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(evidence, indent=2))
     return 0 if evidence["status"] == "PASS" else (2 if evidence["status"] == "BLOCKED" else 1)
