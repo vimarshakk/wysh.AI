@@ -153,3 +153,13 @@ def test_training_config_serializes_for_registry(tmp_path):
     dump = cfg.model_dump(mode="json")
     assert dump["model_id"] == "wysh-test-001"
     assert dump["capabilities"] == ["clinical.risk_prediction"]
+
+
+@pytest.mark.parametrize("requested", [True, "true", 1, None])
+def test_training_cannot_grant_clinical_authorization(tmp_path, requested):
+    engine, _, _, _, registry = _make_engine(tmp_path)
+    cfg = _config(deployment={"clinical_use_enabled": requested})
+    with pytest.raises(ValueError, match="restricted to synthetic research"):
+        engine.submit(cfg, actor="engineer-1")
+    assert not engine.list_runs()
+    assert registry.get_by_runtime_reference("artifact:unknown") is None
