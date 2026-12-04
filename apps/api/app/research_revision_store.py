@@ -69,9 +69,13 @@ class ResearchRevisionStore:
                 (model, revision)).fetchone()
             if not candidate or candidate[2]:
                 raise ValueError("revision unavailable or revoked")
-            if rollback and not conn.execute(
-                "SELECT 1 FROM history WHERE model=? AND target=?", (model, revision)).fetchone():
-                raise ValueError("rollback target was never selected")
+            if rollback:
+                prior = conn.execute(
+                    "SELECT 1 FROM history WHERE model=? AND target=? AND action IN ('select', 'rollback')",
+                    (model, revision),
+                ).fetchone()
+                if not prior:
+                    raise ValueError("rollback target was never selected")
             self._verify(json.loads(candidate[0]), candidate[1], model, revision, trusted_keys)
             conn.execute("INSERT INTO selected VALUES (?, ?) ON CONFLICT(model) DO UPDATE SET revision=excluded.revision",
                          (model, revision))
