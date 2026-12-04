@@ -34,6 +34,14 @@ _ALLOWED_CATALOG = {
 }
 
 
+def catalogued_dataset(dataset_id: str) -> dict[str, str]:
+    """Return an immutable copy of a source-pinned research candidate."""
+    try:
+        return dict(_ALLOWED_CATALOG[dataset_id])
+    except KeyError as exc:
+        raise OpenDatasetGovernanceError("dataset is not registered in the research catalogue") from exc
+
+
 class OpenDatasetGovernanceError(ValueError):
     """Invalid registry input that cannot be associated with a dataset."""
 
