@@ -76,7 +76,18 @@ def train(rows, indication, seed=20261101, *, governed_splits=None):
                 "auroc":sum((a > b)+0.5*(a == b) for a in pos for b in neg)/(len(pos)*len(neg)),
                 "prevalence":len(pos)/len(pairs),
                 "constant_baseline_brier":sum((sum(y for _,y in fit)/len(fit)-y)**2 for _,y in pairs)/len(pairs)}
-    return {"schema_version":"supervised-baseline-v2", "indication":indication, "seed":seed,
+    from app.research_evaluation import fit_research_calibrator, apply_research_calibrator, reliability_report
+    validation_predictions = [sigmoid(sum(a*b for a,b in zip(w,transform(x)))) for x, _ in val]
+    fitted = fit_research_calibrator([y for _, y in val], validation_predictions)
+    calibration_evidence = {"fit_partition": "validation", "evaluation_partition": "test", "fit": fitted}
+    if fitted["status"] == "RESEARCH_FITTED":
+        test_predictions = [sigmoid(sum(a*b for a,b in zip(w,transform(x)))) for x, _ in test]
+        calibrated = apply_research_calibrator(test_predictions, fitted)
+        labels = [y for _, y in test]
+        calibration_evidence.update(raw_brier=sum((p-y)**2 for p,y in zip(test_predictions,labels))/len(labels),
+                                    calibrated_brier=sum((p-y)**2 for p,y in zip(calibrated,labels))/len(labels),
+                                    calibrated_reliability=reliability_report(labels, calibrated))
+    return {"calibration_evidence": calibration_evidence, "schema_version":"supervised-baseline-v2", "indication":indication, "seed":seed,
             "features":features, "label":label, "weights":w, "means":means, "scales":scales,
             "train_count":len(fit), "validation":evaluate(val), "test":evaluate(test),
             "synthetic_only":True, "clinical_use_authorized":False, "status":"EXPERIMENTAL"}
