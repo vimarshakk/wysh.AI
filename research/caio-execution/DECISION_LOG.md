@@ -50,11 +50,20 @@ Reasoning: P12 (Reliability, scalability and MLOps) was `NOT_STARTED` with no ex
 
 Evidence: `app/reliability.py`, `tests/test_reliability.py`, `app/main.py` (controller state + status endpoint). Full suite: 463 passed.
 
+## DL-008 — P9R model-agnostic runtime and dynamic model registry implemented
+
+Decision: Implemented the P9R model-agnostic architecture: `app/model_registry.py` (canonical dynamic, versioned, reloadable registry), `app/model_adapter.py` (Ollama + OpenAI-compatible adapters behind an abstract interface), `app/capability_router.py` (capability-based fail-closed routing), `app/model_orchestration.py` (sequential/parallel/DAG multi-model orchestration), `app/model_management_api.py` (authenticated RBAC model management API), and wired them into `create_app()` in `app/main.py`. Migrated the static registry entries into the dynamic registry and registered the verified MedGemma runtime as active. Added an architecture guard test that fails on hardcoded foundation-model names in the P9R modules.
+
+Reasoning: Wysh AI must own the intelligence orchestration, not depend on a single foundation model. Registering, renaming, replacing, or upgrading a model requires zero application source-code changes — only registry configuration. All existing capabilities are preserved through backward-compatible wiring of the legacy registry/gateway.
+
+Evidence: 508 tests pass (463 baseline + 45 new P9R tests); flake8 clean; objective gate PASS_WITH_BOUNDARIES; all bridge/WyshCare contract gates PASS; MedGemma live gate PASS (real inference).
+
 ## Pending decisions
 
 - Whether to apply the stashed `phase1-dataset-foundation` test edits (review separately; do not merge blindly).
 - P10: obtain LIDC-IDRI ingestion authorization.
 - P11: obtain WyshCare repo access for cross-repository verification.
+- P9R item 17: real inference using a newly registered compatible model requires an additional runtime model (externally blocked).
 
 ## DL-007 — Register and readiness updated after P9 verification
 

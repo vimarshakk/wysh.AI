@@ -2,12 +2,12 @@
   "register_version": 1,
   "generated_at": "2026-12-04T00:00:00Z",
   "integration_branch": "feat/p0-p8-consolidation",
-  "integration_commit": "89ff150",
+  "integration_commit": "d3cc455",
   "local_verification": {
-    "tests_passed": 449,
+    "tests_passed": 508,
     "objective_gate": "PASS_WITH_BOUNDARIES",
     "bridge_gates": ["wyshcare-ai-bridge-gate PASS", "wyshcare-emulator-lane PASS", "wyshcare-authorization-parity PASS", "worldclass-synthetic-e2e PASS"],
-    "medgemma_gate": "BLOCKED (externally blocked: no MedGemma weights/Ollama runtime)"
+    "medgemma_gate": "PASS (real MedGemma inference, no fallback, digest verified)"
   },
   "phases": [
     {
@@ -99,6 +99,15 @@
       "acceptance_criteria": ["provider hardening", "explicit model revision + digest", "trusted provenance", "runtime identity verification", "secure local transport", "redirect/proxy restrictions", "response validation", "pre/post-inference identity checks", "no-fallback execution evidence", "memory + latency profiling", "clinical explanation evaluation", "prompt-injection resistance", "hallucination/fabricated-evidence detection", "authenticated research inference integration", "actual MedGemma inference on synthetic clinical inputs"],
       "evidence": ["tests/test_p9_runtime_identity.py", "scripts/run_r7d_live_medgemma_gate.py", "docs/R7D_REAL_LOCAL_MEDGEMMA.md", "artifacts/r7-test-evidence/r7d-live-medgemma-gate.json"],
       "blocker": null
+    },
+    {
+      "id": "P9R",
+      "title": "Model-agnostic runtime + dynamic model registry",
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "dependencies": ["P9"],
+      "acceptance_criteria": ["zero source-code change to register/replace/rename a model", "capability-based routing", "multi-model orchestration (sequential/parallel/DAG)", "model management API with RBAC", "runtime adapters (Ollama, OpenAI-compatible)", "architecture guard against hardcoded model names", "artifact digest verification", "tenant isolation", "deterministic rollback", "concurrent registry updates", "fail-closed routing", "re-run 463-test baseline + new tests", "re-run all regression gates"],
+      "evidence": ["app/model_registry.py", "app/model_adapter.py", "app/capability_router.py", "app/model_orchestration.py", "app/model_management_api.py", "tests/test_model_registry.py", "tests/test_model_orchestration.py", "tests/test_model_management_api.py", "tests/test_architecture_guard.py"],
+      "blocker": "P9R item 17 externally blocked: no additional runtime model available for real inference of a newly registered compatible model"
     },
     {
       "id": "P10",

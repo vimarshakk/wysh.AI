@@ -63,6 +63,10 @@ from .bridge_service import execute_synthetic_bridge
 from .oncology_research_api import build_oncology_research_router
 from .impactseg_research_api import build_impactseg_research_router
 from .research_inference_api import build_research_inference_router
+from .model_registry import DynamicModelRegistry, ModelProvider, ModelLifecycleStatus
+from .model_adapter import build_default_adapter_registry
+from .capability_router import CapabilityRouter
+from .model_management_api import build_model_management_router
 
 
 _CORRELATION_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -154,6 +158,65 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.metrics = Metrics()
     application.state.reliability = ReliabilityController(reliability_config_from_settings(config))
     application.state.review_store = ReviewStore()
+
+    # --- P9R: canonical dynamic model registry + capability-based routing ---
+    _static_registry = load_registry()
+    _dynamic_registry = DynamicModelRegistry()
+    for _entry in _static_registry.models:
+        _capabilities: list[str] = []
+        if _entry.task == "medical_text":
+            _capabilities = ["clinical.reasoning", "clinical.summarization"]
+        elif _entry.task == "image_segmentation":
+            _capabilities = ["imaging.segmentation"]
+        elif _entry.task == "cxr_tool_routing":
+            _capabilities = ["imaging.detection"]
+        elif _entry.task == "image_report_draft":
+            _capabilities = ["imaging.detection", "clinical.summarization"]
+        elif _entry.task in {"structured_workflow_decision", "typed_decision"}:
+            _capabilities = ["clinical.reasoning", "clinical.risk_prediction"]
+        elif _entry.task == "multimodal_reasoning":
+            _capabilities = ["clinical.reasoning", "clinical.summarization", "medical.embedding"]
+        elif _entry.task == "synthetic_research_fixture":
+            _capabilities = ["clinical.reasoning"]
+        elif _entry.task == "general_text":
+            _capabilities = ["clinical.reasoning"]
+        elif _entry.task == "synthetic_snapshot":
+            _capabilities = ["clinical.summarization"]
+        _provider = ModelProvider.OLLAMA if _entry.provider == "self_hosted" else ModelProvider.OPENAI_COMPATIBLE
+        if _entry.provider == "google":
+            _provider = ModelProvider.OPENAI_COMPATIBLE
+        if _entry.provider == "internal":
+            _provider = ModelProvider.OLLAMA
+        _dynamic_entry = _dynamic_registry.register(
+            display_name=_entry.id,
+            runtime_reference=_entry.id,
+            provider=_provider,
+            capabilities=_capabilities,
+            version="1.0.0",
+            actor="system",
+            reason="migrated from static model registry",
+            deployment_environment=config.environment,
+            tenant_permissions=[],
+            synthetic_only=True,
+        )
+        try:
+            _dynamic_registry.activate(_dynamic_entry.immutable_id, actor="system", reason="migrated from static registry")
+        except ValueError:
+            pass
+    # Migrate the verified MedGemma runtime into the canonical registry as active.
+    try:
+        _medgemma = _dynamic_registry.get_by_runtime_reference("medgemma:r7d-local-verify")
+        if _medgemma is not None and _medgemma.lifecycle_status != ModelLifecycleStatus.ACTIVE:
+            _dynamic_registry.activate(_medgemma.immutable_id, actor="system", reason="verified medgemma runtime")
+    except Exception:
+        pass
+    application.state.dynamic_model_registry = _dynamic_registry
+    application.state.adapter_registry = build_default_adapter_registry()
+    application.state.capability_router = CapabilityRouter(
+        _dynamic_registry,
+        application.state.adapter_registry,
+        reliability=application.state.reliability,
+    )
     application.state.rule_governance_store = RuleGovernanceStore()
     application.state.bridge_requests = ReplayCache()
     application.state.trion_requests = ReplayCache()
@@ -882,6 +945,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(build_oncology_research_router(current_config))
     application.include_router(build_impactseg_research_router(current_config))
     application.include_router(build_research_inference_router(current_config))
+    application.include_router(
+        build_model_management_router(
+            settings_provider=current_config,
+            get_registry=lambda: application.state.dynamic_model_registry,
+            get_reliability=lambda: application.state.reliability,
+        )
+    )
     return application
 
 

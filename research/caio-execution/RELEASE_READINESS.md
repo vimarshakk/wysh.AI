@@ -1,10 +1,10 @@
 # Wysh AI — CAIO Release Readiness
 
-Current integration branch: `feat/p0-p8-consolidation` @ `89ff150`
+Current integration branch: `feat/p0-p8-consolidation` @ `d3cc455`
 
 ## Release recommendation
 
-**Engineering release: NOT YET RECOMMENDED.** Baseline is green (463 tests, objective gate PASS_WITH_BOUNDARIES, bridge gates PASS, P9 MedGemma live gate PASS) but P12–P20 infrastructure and P13–P14 clinical/regulatory validation remain incomplete.
+**Engineering release: NOT YET RECOMMENDED.** Baseline is green (508 tests, objective gate PASS_WITH_BOUNDARIES, bridge gates PASS, P9 MedGemma live gate PASS, P9R model-agnostic registry implemented) but P12–P20 infrastructure and P13–P14 clinical/regulatory validation remain incomplete.
 
 **Clinical deployment: NO-GO.** Requires independent evidence and explicit authorization. No code, env var, registry entry, benchmark fixture, or internal approval may make the product clinically active.
 
@@ -12,9 +12,9 @@ Current integration branch: `feat/p0-p8-consolidation` @ `89ff150`
 
 | Workstream | Phases | Readiness | Blockers |
 |------------|--------|-----------|----------|
-| Core AI (P9, P16) | P9 VERIFIED_SYNTHETIC_RESEARCH; P16 NOT_STARTED | P9 real MedGemma runtime verified (synthetic only); P16 not ready | native-speaker evaluation |
+| Core AI (P9, P9R, P16) | P9 VERIFIED_SYNTHETIC_RESEARCH; P9R IMPLEMENTED_UNVERIFIED; P16 NOT_STARTED | P9 real MedGemma runtime verified (synthetic only); P9R dynamic registry + capability routing implemented; P16 not ready | native-speaker evaluation; P9R item 17 needs additional runtime model |
 | Imaging (P10) | P10 IMPLEMENTED_UNVERIFIED | Contracts ready; no trained claims | LIDC-IDRI authorization; trained imaging weights |
-| Integration & infra (P11, P12) | P11 IMPLEMENTED_UNVERIFIED; P12 NOT_STARTED | Bridge contracts pass | WyshCare repo access; MLOps implementation |
+| Integration & infra (P11, P12) | P11 IMPLEMENTED_UNVERIFIED; P12 IMPLEMENTED_UNVERIFIED | Bridge contracts pass; reliability controls implemented | WyshCare repo access; MLOps load/stress testing |
 | Clinical research & governance (P13, P14, P18) | All NOT_STARTED | Not ready | Independent clinicians; regulatory review; AIKosh authorization |
 | Wearable & multimodal (P15, P17) | Both NOT_STARTED | Not ready | ECG/PPG datasets; wearable hardware; longitudinal cohort |
 | Model lifecycle & institutional (P19, P20) | Both NOT_STARTED | Not ready | Institutional agreements; security validation |
@@ -27,6 +27,7 @@ Current integration branch: `feat/p0-p8-consolidation` @ `89ff150`
 4. P0–P4: maintain green CI on every merge.
 5. P7: durable synthetic evaluation evidence retained (30,000-obs diabetes/hypertension/CKD).
 6. P9: real MedGemma runtime gate PASS (synthetic only, no fallback, digest verified before/after inference).
+7. P9R: model-agnostic dynamic registry + capability routing implemented; architecture guard prevents hardcoded model names; 45 new tests pass.
 
 ## Gates to satisfy before clinical deployment (NO-GO until independent authorization)
 
@@ -42,9 +43,10 @@ Current integration branch: `feat/p0-p8-consolidation` @ `89ff150`
 4. P19: implement data drift detection, concept drift monitoring, feedback collection, human-reviewed labeling.
 5. P14: regulatory applicability assessment; DPDP/ABDM privacy controls.
 6. P16: medical terminology normalization, code-mixed handling (English/Hindi/Telugu).
+7. P9R: complete item 17 (real inference with a newly registered compatible model) when a second runtime model becomes available; run load/stress benchmarks for the registry and router.
 
 ## Revisit conditions
 
 - BLK-003/BLK-004 (P10 imaging): revisit when LIDC-IDRI ingestion authorized.
 - BLK-005 (P11 WyshCare): revisit when WyshCare repo access obtained.
-- BLK-006–BLK-012: revisit as respective external dependencies become available.
+- BLK-006–BLK-013: revisit as respective external dependencies become available.
