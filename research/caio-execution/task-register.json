@@ -1,0 +1,203 @@
+{
+  "register_version": 1,
+  "generated_at": "2026-12-04T00:00:00Z",
+  "integration_branch": "feat/p0-p8-consolidation",
+  "integration_commit": "89ff150",
+  "local_verification": {
+    "tests_passed": 449,
+    "objective_gate": "PASS_WITH_BOUNDARIES",
+    "bridge_gates": ["wyshcare-ai-bridge-gate PASS", "wyshcare-emulator-lane PASS", "wyshcare-authorization-parity PASS", "worldclass-synthetic-e2e PASS"],
+    "medgemma_gate": "BLOCKED (externally blocked: no MedGemma weights/Ollama runtime)"
+  },
+  "phases": [
+    {
+      "id": "P0",
+      "title": "Security, patient safety, data integrity, broken builds",
+      "status": "VERIFIED_ENGINEERING",
+      "dependencies": [],
+      "acceptance_criteria": ["CI green", "security gates intact", "deny-by-default inference", "synthetic-only boundary enforced", "no hardcoded production credentials"],
+      "evidence": ["apps/api/tests/", "artifacts/objective-gate/objective-gate.json", "docs/SECURITY.md"],
+      "blocker": null
+    },
+    {
+      "id": "P1",
+      "title": "Critical architecture and functional dependencies",
+      "status": "VERIFIED_ENGINEERING",
+      "dependencies": ["P0"],
+      "acceptance_criteria": ["architecture map current", "dependency compatibility verified", "backwards compatibility preserved"],
+      "evidence": ["docs/PLATFORM_ARCHITECTURE.md", "research/caio-execution/ARCHITECTURE_MAP.md"],
+      "blocker": null
+    },
+    {
+      "id": "P2",
+      "title": "Model capabilities, training and evaluation",
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "dependencies": ["P0", "P1"],
+      "acceptance_criteria": ["model registry versioned", "training authorization gates", "evaluation on holdout", "no data leakage"],
+      "evidence": ["research/models/model-registry-v1.json", "app/ml_governance.py", "app/model_lifecycle.py"],
+      "blocker": "Training data authorization"
+    },
+    {
+      "id": "P3",
+      "title": "Integration, scalability and reliability",
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "dependencies": ["P0", "P1"],
+      "acceptance_criteria": ["bridge contracts pass", "WyshCare adapter verified", "health/readiness probes", "circuit breakers"],
+      "evidence": ["artifacts/integration/*.json", "app/bridge_service.py", "app/ml_operations.py"],
+      "blocker": null
+    },
+    {
+      "id": "P4",
+      "title": "Optimization, documentation and maintainability",
+      "status": "VERIFIED_ENGINEERING",
+      "dependencies": ["P0", "P1"],
+      "acceptance_criteria": ["docs current", "lint clean", "type checking", "README accurate"],
+      "evidence": ["docs/", "README.md", ".github/workflows/ci.yml"],
+      "blocker": null
+    },
+    {
+      "id": "P5",
+      "title": "Artifact governance and model lifecycle",
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "dependencies": ["P0", "P1", "P2"],
+      "acceptance_criteria": ["content-addressed storage", "signed manifests", "trusted signing-key management", "integrity verification", "registry reconciliation", "version selection and rollback", "revocation handling", "authenticated operator controls", "durable storage + backup verification", "tamper-evident history", "recovery testing"],
+      "evidence": ["app/signed_model_artifacts.py", "app/model_artifacts.py", "tests/test_signed_model_artifacts.py", "tests/test_model_artifacts.py", "tests/test_artifact_lifecycle.py", "tests/test_artifact_store.py"],
+      "blocker": "Trusted signing-key management"
+    },
+    {
+      "id": "P6",
+      "title": "Dataset governance",
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "dependencies": ["P0", "P1"],
+      "acceptance_criteria": ["rights/license review", "provenance", "immutable versioning", "SHA-256 verification", "quarantined ingestion", "patient-disjoint partitioning", "de-identification verification", "reproducible preprocessing", "dataset cards", "leakage prevention", "training authorization gates"],
+      "evidence": ["app/dataset_foundation/", "app/dataset_integrity.py", "tests/test_dataset_integrity.py", "research/datasets/"],
+      "blocker": "Restricted dataset authorization"
+    },
+    {
+      "id": "P7",
+      "title": "Statistical evaluation closure",
+      "status": "VERIFIED_SYNTHETIC_RESEARCH",
+      "dependencies": ["P6"],
+      "acceptance_criteria": ["independent inspection of expanded cohort evidence", "artifact hash verification", "durable evidence retention", "calibration convergence", "missing-data stress testing", "distribution-shift evaluation", "subgroup analysis", "bootstrap confidence intervals", "failure-mode analysis", "reproducibility verification", "30,000-observation synthetic capability (diabetes, hypertension, CKD)"],
+      "evidence": ["tests/test_p7_research_diagnostics.py", "tests/test_p7_statistical_stress.py", "tests/test_supervised_baseline_v2.py", "artifacts/"],
+      "blocker": null
+    },
+    {
+      "id": "P8",
+      "title": "Authenticated research inference",
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "dependencies": ["P0", "P1", "P5"],
+      "acceptance_criteria": ["versioned inference contracts", "research authentication", "tenant isolation", "model allowlisting", "shadow inference", "audit logging", "artifact revision binding", "fail-closed model selection", "request/response validation", "experimental model access restrictions", "trained-model inference disabled until research gates pass"],
+      "evidence": ["app/research_inference_api.py", "tests/test_research_inference_api.py", "app/research_revision_store.py"],
+      "blocker": "Trained model weights"
+    },
+    {
+      "id": "P9",
+      "title": "Real MedGemma runtime",
+      "status": "EXTERNALLY_BLOCKED",
+      "dependencies": ["P0", "P1", "P8"],
+      "acceptance_criteria": ["provider hardening", "explicit model revision + digest", "trusted provenance", "runtime identity verification", "secure local transport", "redirect/proxy restrictions", "response validation", "pre/post-inference identity checks", "no-fallback execution evidence", "memory + latency profiling", "clinical explanation evaluation", "prompt-injection resistance", "hallucination/fabricated-evidence detection", "authenticated research inference integration", "actual MedGemma inference on synthetic clinical inputs"],
+      "evidence": ["tests/test_p9_runtime_identity.py", "scripts/run_r7d_live_medgemma_gate.py", "docs/R7D_REAL_LOCAL_MEDGEMMA.md"],
+      "blocker": "MedGemma weights + Ollama/compute (EXTERNALLY_BLOCKED — continue P10+)"
+    },
+    {
+      "id": "P10",
+      "title": "Medical imaging intelligence",
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "dependencies": ["P0", "P1", "P6"],
+      "acceptance_criteria": ["WyshDetect: DICOM validation, modality ID, preprocessing, lesion detection, confidence, FP analysis, lesion-level eval", "WyshSegment: anatomical/lesion segmentation, masks, volumetric, Dice/IoU, boundary accuracy, uncertainty, failure detection", "Longitudinal: registration, lesion matching, tracking, change detection, volume progression, temporal provenance, clinician-reviewable outputs", "governed LIDC-IDRI ingestion prioritized", "no trained imaging claims until training/eval evidence"],
+      "evidence": ["app/imaging.py", "app/imaging_research.py", "app/imaging_infrastructure.py", "app/longitudinal_imaging_agent.py", "app/lesion_measurement.py", "app/lesion_registry_research.py", "app/impactseg_research.py", "app/indian_imaging_finetuning.py", "app/independent_imaging_validation.py", "app/recist_research.py", "tests/test_r9_imaging.py", "tests/test_imaging_tool_executor.py", "tests/test_longitudinal_imaging_agent.py", "tests/test_impactseg_research.py", "tests/test_imaging_benchmark_metrics.py", "tests/test_indian_imaging_validation_gates.py", "scripts/run_imaging_contract_e2e.py", "scripts/run_synthetic_imaging_benchmark.py"],
+      "blocker": "LIDC-IDRI ingestion authorization; trained imaging weights"
+    },
+    {
+      "id": "P11",
+      "title": "WyshCare integration",
+      "status": "IMPLEMENTED_UNVERIFIED",
+      "dependencies": ["P0", "P1", "P3", "P8"],
+      "acceptance_criteria": ["authenticated service-to-service communication", "tenant/patient isolation", "consent verification", "FHIR R4 interoperability", "DICOM provenance", "ABDM-compatible data boundaries", "clinical context assembly", "inference request contracts", "structured research responses", "clinician-review-only writeback", "idempotency", "retry handling", "audit trails", "integration health monitoring", "E2E synthetic clinical workflows"],
+      "evidence": ["app/wyshcare_adapter.py", "app/trion.py", "app/trion_contract.py", "app/bridge_contracts.py", "app/bridge_service.py", "app/interop_adapters.py", "app/interoperability_contracts.py", "app/fhir_adapter.py", "tests/test_wyshcare_adapter.py", "tests/test_bridge_api.py", "tests/test_bridge_contracts.py", "tests/test_console_contracts.py", "artifacts/integration/*.json"],
+      "blocker": "WyshCare repo access; FHIR/DICOM production endpoints"
+    },
+    {
+      "id": "P12",
+      "title": "Reliability, scalability and MLOps",
+      "status": "NOT_STARTED",
+      "dependencies": ["P3", "P8"],
+      "acceptance_criteria": ["model-serving architecture", "resource-aware scheduling", "request queues", "concurrency controls", "rate limiting", "loading/unloading", "safe caching", "distributed tracing", "metrics/observability", "structured logging", "health/readiness probes", "circuit breakers", "failure recovery", "backup/restore", "disaster recovery", "incident response", "load/stress testing", "capacity planning", "benchmark actual throughput/latency/memory/failure rates"],
+      "evidence": [],
+      "blocker": null
+    },
+    {
+      "id": "P13",
+      "title": "Independent clinical validation",
+      "status": "NOT_STARTED",
+      "dependencies": ["P7", "P10", "P14"],
+      "acceptance_criteria": ["locked external evaluation cohorts", "predefined protocols", "independent reference standards", "blinded clinician-review workflows", "inter-rater agreement", "sensitivity/specificity", "calibration", "confidence intervals", "subgroup analysis", "failure categorization", "external generalization", "evidence review/sign-off", "no fabricated clinician reviews"],
+      "evidence": ["docs/CLINICAL_READINESS.md"],
+      "blocker": "Independent clinician participation and approvals"
+    },
+    {
+      "id": "P14",
+      "title": "Regulatory, privacy and AI governance",
+      "status": "NOT_STARTED",
+      "dependencies": ["P0", "P13"],
+      "acceptance_criteria": ["DPDP Act", "ABDM privacy/consent", "data minimization", "purpose limitation", "retention/deletion", "security/access controls", "model risk classification", "clinical risk management", "adversarial testing", "prompt-injection testing", "model documentation", "dataset documentation", "human oversight", "change management", "incident reporting", "regulatory applicability assessment (CDSCO, ISO 14971, IEC 62304, IEC 62366-1, ISO 13485)", "no regulatory approval claims without evidence"],
+      "evidence": ["docs/regulatory/", "docs/SECURITY.md", "docs/AI_PRODUCTION_READINESS_GAP.md"],
+      "blocker": "Independent regulatory review"
+    },
+    {
+      "id": "P15",
+      "title": "Wearable and physiological intelligence",
+      "status": "NOT_STARTED",
+      "dependencies": ["P0", "P1", "P6"],
+      "acceptance_criteria": ["ECG ingestion", "PPG ingestion", "HR analysis", "HRV analysis", "signal-quality assessment", "motion-artifact detection", "respiratory-rate estimation", "activity analysis", "sleep features", "device calibration", "missing-signal handling", "time synchronization", "physiological anomaly research", "longitudinal trend analysis", "PTB-XL prioritized", "separate public-dataset validation from hardware verification"],
+      "evidence": [],
+      "blocker": "Approved ECG/PPG datasets; WyshCare wearable hardware"
+    },
+    {
+      "id": "P16",
+      "title": "Indian-language healthcare intelligence",
+      "status": "NOT_STARTED",
+      "dependencies": ["P0", "P1"],
+      "acceptance_criteria": ["English/Hindi/Telugu priority", "medical terminology normalization", "entity preservation", "translation safety", "code-mixed handling", "clinical instruction preservation", "medication-name preservation", "numeric/unit consistency", "multilingual summarization", "uncertainty/abstention", "native-speaker evaluation", "semantic accuracy evaluation"],
+      "evidence": [],
+      "blocker": "Native-speaker evaluation"
+    },
+    {
+      "id": "P17",
+      "title": "WyshTwin longitudinal intelligence",
+      "status": "NOT_STARTED",
+      "dependencies": ["P6", "P10", "P15"],
+      "acceptance_criteria": ["clinical records + labs + imaging + physiological + wearables + medications + lifestyle + PROs + temporal events", "temporal feature stores", "patient timeline assembly", "multimodal fusion", "missing-modality handling", "longitudinal risk estimation", "uncertainty propagation", "counterfactual boundaries", "explainability", "provenance", "clinician-reviewable summaries", "not a clinically validated digital replica"],
+      "evidence": ["app/multimodal_orchestration.py", "app/clinical_orchestration.py"],
+      "blocker": "Longitudinal cohort authorization"
+    },
+    {
+      "id": "P18",
+      "title": "Indian population adaptation",
+      "status": "NOT_STARTED",
+      "dependencies": ["P6", "P14"],
+      "acceptance_criteria": ["Indian dataset acquisition", "AIKosh evaluation", "demographic representation", "regional variation", "population-specific calibration", "domain adaptation", "fairness evaluation", "socioeconomic subgroup analysis", "external generalization", "bias mitigation", "governance/provenance", "no assumption of international-population validity"],
+      "evidence": ["research/india-specific-clinical-gaps.md", "research/india-global-burden-20.md"],
+      "blocker": "AIKosh/Indian dataset authorization"
+    },
+    {
+      "id": "P19",
+      "title": "Governed continual learning",
+      "status": "NOT_STARTED",
+      "dependencies": ["P5", "P6", "P14"],
+      "acceptance_criteria": ["data drift detection", "concept drift monitoring", "performance monitoring", "feedback collection", "human-reviewed labeling", "dataset versioning", "retraining pipelines", "candidate evaluation", "champion-challenger", "shadow deployment", "approval gates", "signed artifact promotion", "canary evaluation", "automated rollback", "model retirement", "no uncontrolled online learning from patient records", "no autonomous promotion to clinical production"],
+      "evidence": ["app/ml_operations.py", "tests/test_drift_monitor.py", "tests/test_retraining_pipeline.py"],
+      "blocker": null
+    },
+    {
+      "id": "P20",
+      "title": "Multi-institution and federated intelligence",
+      "status": "NOT_STARTED",
+      "dependencies": ["P14", "P19"],
+      "acceptance_criteria": ["institution tenancy", "tenant policies", "institution model configs", "cross-institution access restrictions", "federated learning research infra", "secure aggregation", "privacy-preserving updates", "institution evaluation", "federated provenance", "partner onboarding", "interoperability contracts", "deployment isolation", "multi-institution audit trails", "partner validation workflows", "synthetic multi-institution start"],
+      "evidence": [],
+      "blocker": "Institutional agreements, approvals, security validation"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+# Wysh AI — CAIO Release Readiness
+
+Current integration branch: `feat/p0-p8-consolidation` @ `89ff150`
+
+## Release recommendation
+
+**Engineering release: NOT YET RECOMMENDED.** Baseline is green (449 tests, objective gate PASS_WITH_BOUNDARIES, bridge gates PASS) but P12–P20 infrastructure and P13–P14 clinical/regulatory validation remain incomplete.
+
+**Clinical deployment: NO-GO.** Requires independent evidence and explicit authorization. No code, env var, registry entry, benchmark fixture, or internal approval may make the product clinically active.
+
+## Readiness by workstream
+
+| Workstream | Phases | Readiness | Blockers |
+|------------|--------|-----------|----------|
+| Core AI (P9, P16) | P9 EXTERNALLY_BLOCKED; P16 NOT_STARTED | Not ready | MedGemma weights/compute; native-speaker evaluation |
+| Imaging (P10) | P10 IMPLEMENTED_UNVERIFIED | Contracts ready; no trained claims | LIDC-IDRI authorization; trained imaging weights |
+| Integration & infra (P11, P12) | P11 IMPLEMENTED_UNVERIFIED; P12 NOT_STARTED | Bridge contracts pass | WyshCare repo access; MLOps implementation |
+| Clinical research & governance (P13, P14, P18) | All NOT_STARTED | Not ready | Independent clinicians; regulatory review; AIKosh authorization |
+| Wearable & multimodal (P15, P17) | Both NOT_STARTED | Not ready | ECG/PPG datasets; wearable hardware; longitudinal cohort |
+| Model lifecycle & institutional (P19, P20) | Both NOT_STARTED | Not ready | Institutional agreements; security validation |
+
+## Gates to satisfy before engineering release
+
+1. P12: model-serving architecture, scheduling, queues, concurrency, rate limiting, tracing, metrics, probes, circuit breakers, backup/restore, disaster recovery, load/stress testing, capacity planning, benchmark evidence.
+2. P5: trusted signing-key management, recovery testing, tamper-evident history.
+3. P11: E2E synthetic clinical workflows verified against WyshCare (both repos where access available).
+4. P0–P4: maintain green CI on every merge.
+5. P7: durable synthetic evaluation evidence retained (30,000-obs diabetes/hypertension/CKD).
+
+## Gates to satisfy before clinical deployment (NO-GO until independent authorization)
+
+1. P13: independent clinical validation (blinded clinician review, inter-rater agreement, sensitivity/specificity, calibration, subgroup, failure-mode, external generalization).
+2. P14: regulatory applicability assessment (CDSCO, ISO 14971, IEC 62304, IEC 62366-1, ISO 13485, DPDP Act, ABDM); independent security, clinical safety/human-factors, QM, regulatory, clinical-governance review.
+3. Independent clinical authorization obtained (docs/CLINICAL_READINESS.md: gate yields only `NO_GO` or `REQUIRES_HUMAN_AUTHORIZATION`, never `GO`).
+
+## Next executable tasks (unblocked)
+
+1. P12: implement model-serving architecture, resource-aware scheduling, request queues, concurrency controls, rate limiting, health/readiness probes, circuit breakers.
+2. P10: audit imaging modules; add DICOM validation, lesion detection/segmentation contracts; register LIDC-IDRI ingestion task (externally blocked for actual ingestion).
+3. P11: harden WyshCare adapter, FHIR R4, consent verification, idempotency, retry handling, audit trails.
+4. P19: implement data drift detection, concept drift monitoring, feedback collection, human-reviewed labeling.
+5. P14: regulatory applicability assessment; DPDP/ABDM privacy controls.
+6. P16: medical terminology normalization, code-mixed handling (English/Hindi/Telugu).
+
+## Revisit conditions
+
+- BLK-001 (P9 MedGemma): revisit when MedGemma weights + Ollama compute authorized.
+- BLK-003/BLK-004 (P10 imaging): revisit when LIDC-IDRI ingestion authorized.
+- BLK-005 (P11 WyshCare): revisit when WyshCare repo access obtained.
+- BLK-006–BLK-012: revisit as respective external dependencies become available.
