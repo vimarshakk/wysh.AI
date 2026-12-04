@@ -11,15 +11,15 @@ def payload():
 
 @pytest.mark.parametrize("target", ["diabetes","hypertension","chronic_kidney_disease","medgemma:latest","unknown"])
 def test_abstain(target):
-    result=route_wearable(payload(),target)
-    assert result["status"]=="ABSTAIN"
+    result = route_wearable(payload(),target)
+    assert result["status"] == "ABSTAIN"
     assert result["modelExecuted"] is False
 
 def test_descriptive_and_invalid():
-    p=payload()
-    assert route_wearable(p,"wearable_descriptive")["status"]=="DESCRIPTIVE_ONLY"
-    p["features"]["madBpm"]=0.0
-    assert route_wearable(p,"wearable_descriptive")["status"]=="ABSTAIN"
-    p["remoteInferenceAllowed"]=True
+    p = payload()
+    assert route_wearable(p,"wearable_descriptive")["status"] == "DESCRIPTIVE_ONLY"
+    p["features"]["madBpm"] = 0.0
+    assert route_wearable(p,"wearable_descriptive")["status"] == "ABSTAIN"
+    p["remoteInferenceAllowed"] = True
     with pytest.raises(ValidationError):
         route_wearable(p,"wearable_descriptive")
