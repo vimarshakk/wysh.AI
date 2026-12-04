@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import replace
 from pathlib import Path
 import sys
@@ -36,11 +37,16 @@ def synthetic_bundle() -> dict:
 
 
 def main() -> int:
-    requested_model = os.environ.get("MEDGEMMA_MODEL", "medgemma:latest")
+    requested_model = os.environ.get("MEDGEMMA_MODEL", "")
+    expected_digest = os.environ.get("MEDGEMMA_EXPECTED_DIGEST", "")
     base_settings = Settings.from_sources()
     settings = replace(base_settings, inference_enabled=True, require_gateway_auth=False, model_routing_order=("medgemma",), enabled_model_ids=frozenset({requested_model}), medgemma_model=requested_model, provider_timeout_ms=max(base_settings.provider_timeout_ms, 60000), provider_max_retries=0)
     output = ROOT / "artifacts" / "r7-test-evidence" / "r7d-live-medgemma-gate.json"
     output.parent.mkdir(parents=True, exist_ok=True)
+    if not requested_model or requested_model.endswith(":latest") or not re.fullmatch(r"sha256:[0-9a-f]{64}", expected_digest):
+        evidence = {"milestone": "R7D", "status": "BLOCKED", "reason": "Explicit non-latest model and expected SHA-256 digest required", "synthetic_only": True, "clinical_use_authorized": False}
+        output.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
+        return 2
     if not MedGemmaProvider(settings).ready():
         evidence = {"milestone": "R7D", "status": "BLOCKED", "reason": "configured local MedGemma runtime/model was not ready", "model_id": requested_model, "synthetic_only": True, "fallback_used": False}
         output.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
@@ -62,8 +68,9 @@ def main() -> int:
         "synthetic_only": body.get("synthetic_only") is True,
         "no_fallback": True,
     }
+    checks["model_digest_verified"] = False  # Runtime attestation must be implemented before acceptance.
     gate_status = "PASS" if all(checks.values()) else ("BLOCKED" if workflow_status == "MODEL_UNAVAILABLE" else "FAIL")
-    evidence = {"milestone": "R7D", "status": gate_status, "model_id": requested_model, "configured_model_version": settings.medgemma_model_version, "checks": checks, "workflow_status": workflow_status, "model_stage_reasons": stage_reasons, "safety_findings": body.get("safety", {}).get("findings", []), "latency_ms": telemetry.get("latency_ms"), "schema_validated": telemetry.get("schema_validated"), "synthetic_only": True, "fallback_used": False}
+    evidence = {"milestone": "R7D", "status": gate_status, "model_id": requested_model, "configured_model_version": settings.medgemma_model_version, "expected_model_digest": expected_digest, "model_digest_verified": False, "checks": checks, "workflow_status": workflow_status, "model_stage_reasons": stage_reasons, "safety_findings": body.get("safety", {}).get("findings", []), "latency_ms": telemetry.get("latency_ms"), "schema_validated": telemetry.get("schema_validated"), "synthetic_only": True, "fallback_used": False}
     output.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(evidence, indent=2))
     return 0 if evidence["status"] == "PASS" else (2 if evidence["status"] == "BLOCKED" else 1)
