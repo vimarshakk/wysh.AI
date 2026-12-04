@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import urllib.request
+from urllib.parse import urlsplit
 from dataclasses import replace
 from pathlib import Path
 import sys
@@ -36,6 +38,32 @@ def synthetic_bundle() -> dict:
     }
 
 
+def runtime_digest(settings):
+    """Read bounded local runtime inventory; reject ambiguous identities."""
+    url = urlsplit(settings.medgemma_base_url)
+    if url.scheme != "http" or url.hostname not in {"localhost", "127.0.0.1", "::1"} or url.username or url.password or url.path not in {"", "/"} or url.query or url.fragment:
+        return None
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+        with opener.open(settings.medgemma_base_url.rstrip("/") + "/api/tags", timeout=10) as response:
+            raw = response.read(1048577)
+            if response.status != 200 or len(raw) > 1048576:
+                return None
+        models = json.loads(raw)["models"]
+        matches = [item for item in models if item.get("name") == settings.medgemma_model or item.get("model") == settings.medgemma_model]
+        if len(matches) != 1:
+            return None
+        digest = matches[0].get("digest", "")
+        return digest if re.fullmatch(r"sha256:[0-9a-f]{64}", digest) else None
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def main() -> int:
     requested_model = os.environ.get("MEDGEMMA_MODEL", "")
     expected_digest = os.environ.get("MEDGEMMA_EXPECTED_DIGEST", "")
@@ -47,7 +75,8 @@ def main() -> int:
         evidence = {"milestone": "R7D", "status": "BLOCKED", "reason": "Explicit non-latest model and expected SHA-256 digest required", "synthetic_only": True, "clinical_use_authorized": False}
         output.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
         return 2
-    if not MedGemmaProvider(settings).ready():
+    before_digest = runtime_digest(settings)
+    if before_digest != expected_digest or not MedGemmaProvider(settings).ready():
         evidence = {"milestone": "R7D", "status": "BLOCKED", "reason": "configured local MedGemma runtime/model was not ready", "model_id": requested_model, "synthetic_only": True, "fallback_used": False}
         output.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
         print(json.dumps(evidence, indent=2))
@@ -68,9 +97,10 @@ def main() -> int:
         "synthetic_only": body.get("synthetic_only") is True,
         "no_fallback": True,
     }
-    checks["model_digest_verified"] = False  # Runtime attestation must be implemented before acceptance.
+    after_digest = runtime_digest(settings)
+    checks["model_digest_verified"] = before_digest == after_digest == expected_digest
     gate_status = "PASS" if all(checks.values()) else ("BLOCKED" if workflow_status == "MODEL_UNAVAILABLE" else "FAIL")
-    evidence = {"milestone": "R7D", "status": gate_status, "model_id": requested_model, "configured_model_version": settings.medgemma_model_version, "expected_model_digest": expected_digest, "model_digest_verified": False, "checks": checks, "workflow_status": workflow_status, "model_stage_reasons": stage_reasons, "safety_findings": body.get("safety", {}).get("findings", []), "latency_ms": telemetry.get("latency_ms"), "schema_validated": telemetry.get("schema_validated"), "synthetic_only": True, "fallback_used": False}
+    evidence = {"milestone": "R7D", "status": gate_status, "model_id": requested_model, "configured_model_version": settings.medgemma_model_version, "expected_model_digest": expected_digest, "model_digest_verified": checks["model_digest_verified"], "runtime_digest_before": before_digest, "runtime_digest_after": after_digest, "checks": checks, "workflow_status": workflow_status, "model_stage_reasons": stage_reasons, "safety_findings": body.get("safety", {}).get("findings", []), "latency_ms": telemetry.get("latency_ms"), "schema_validated": telemetry.get("schema_validated"), "synthetic_only": True, "fallback_used": False}
     output.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(evidence, indent=2))
     return 0 if evidence["status"] == "PASS" else (2 if evidence["status"] == "BLOCKED" else 1)
