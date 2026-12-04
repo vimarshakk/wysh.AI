@@ -65,7 +65,7 @@ def _auth_header(role: str = "model-admin") -> str:
 
 def _client(registry: DynamicModelRegistry, engine: TrainingEngine, eval_engine: EvaluationEngine, store: ModelArtifactStore):
     router = build_training_api(
-        settings_provider=lambda: _settings(),
+        settings_provider=_settings,
         get_training_engine=lambda: engine,
         get_evaluation_engine=lambda: eval_engine,
         get_registry=lambda: registry,

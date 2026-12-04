@@ -152,7 +152,7 @@ def test_backup_store_write_and_restore(tmp_path) -> None:
 
 def test_backup_store_restore_missing_artifact(tmp_path) -> None:
     store = BackupStore(tmp_path)
-    result = store.restore(artifact_id="backup_nonexistent_abcdef")
+    result = store.restore(artifact_id=f"backup_registry_{'a' * 64}")
     assert result.restored is False
     assert result.sha256_verified is False
     assert result.error == "artifact not found"

@@ -73,7 +73,7 @@ def _auth_header(role: str = "model-admin") -> str:
 
 def _client(registry: DynamicModelRegistry):
     router = build_model_management_router(
-        settings_provider=lambda: _settings(),
+        settings_provider=_settings,
         get_registry=lambda: registry,
     )
     from fastapi import FastAPI, Request

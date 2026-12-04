@@ -6,6 +6,7 @@ All runtime evidence is synthetic; no clinical use is claimed.
 import asyncio
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app.reliability import (
     CircuitBreaker,
@@ -17,7 +18,6 @@ from app.reliability import (
     ReliabilityController,
     TokenBucket,
 )
-from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
@@ -73,7 +73,7 @@ def test_circuit_breaker_opens_after_threshold_and_is_fail_closed():
 
     with pytest.raises(CircuitOpen):
         _run(circuit.call(guarded))
-    assert calls == []
+    assert not calls
 
 
 def test_circuit_breaker_recovers_through_half_open():

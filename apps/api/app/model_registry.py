@@ -166,8 +166,8 @@ class ModelRegistrySnapshot(BaseModel):
     created_at: str
 
 
-class DynamicModelRegistry:
-    """Thread-safe, versioned, reloadable model registry."""
+class DynamicModelRegistry:  # pylint: disable=too-many-public-methods
+    """Thread-safe, versioned registry facade with deliberate public API operations."""
 
     SCHEMA_VERSION = "dynamic-model-registry-v1"
 
@@ -599,8 +599,6 @@ class DynamicModelRegistry:
         current: ModelEntry,
         reason: str | None,
     ) -> None:
-        import datetime
-
         event = ModelLifecycleEvent(
             action=action,
             actor=actor,
