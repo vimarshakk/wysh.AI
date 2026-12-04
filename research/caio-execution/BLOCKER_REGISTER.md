@@ -2,7 +2,7 @@
 
 External and dependency blockers preventing phase closure. Per the workloop: an externally blocked phase must NOT block the entire roadmap. Independent work continues across workstreams; blockers are revisited when dependencies become available.
 
-Current integration branch: `feat/p0-p8-consolidation` @ `5fb136c`
+Current integration branch: `feat/p0-p8-consolidation` @ `4cb3770`
 
 ## Active blockers
 

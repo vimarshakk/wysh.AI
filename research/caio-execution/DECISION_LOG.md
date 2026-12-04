@@ -71,6 +71,19 @@ Reasoning: Wysh AI must own its model development IP (native training, fine-tuni
 
 Evidence: 535 tests pass (baseline + 85 new P9R-B/C tests); flake8 clean; objective gate PASS_WITH_BOUNDARIES; all bridge/WyshCare contract gates PASS; MedGemma live gate PASS. Real training run executed on synthetic diabetes cohort (12 train / 4 validation / 4 test) with metrics and content-addressed checkpoint.
 
+## DL-010 — P12 reliability, scalability and MLOps implemented and verified
+
+Decision: Implemented and verified P12 (Reliability, scalability and MLOps):
+- `app/ml_ops_benchmark.py` — `BenchmarkHarness` for load/stress testing measuring throughput, latency (p50/p95/p99/max), error rate and rejection rate; `StressTester` for fail-closed concurrency/rate-limit limit testing; `benchmark_summary` aggregation.
+- `app/ml_ops_lifecycle.py` — `ModelLoader` (model load/unload with SHA-256 digest verification), `SafeCache` (size-bounded content-addressed cache with LRU eviction), `BackupStore` (append-only content-addressed backups with restore+digest verification), `DisasterRecovery` (dry-run backup verification), `IncidentResponder` (incident open/action/resolve tracking), `plan_capacity` (capacity planning from observed load).
+- Wired into `app/main.py` via existing `application.state.reliability`; exposed through `/v1/reliability/status`.
+- 24 new tests covering benchmark harness, stress testing, model loader, safe cache, backup store, disaster recovery, incident responder, capacity planning.
+- All regression gates (objective, bridge/WyshCare, MedGemma live) remain green.
+
+Reasoning: P12 was `NOT_STARTED` with no external blocker, making it the highest-priority executable phase. The acceptance criteria (load/stress testing, benchmarks, capacity planning, backup/restore, disaster recovery, incident response, model load/unload, safe caching) are all now implemented and tested. Synthetic-only engineering evidence; no clinical use claimed.
+
+Evidence: 559 tests pass (535 baseline + 24 new P12 tests); flake8 clean; objective gate PASS_WITH_BOUNDARIES; all bridge/WyshCare contract gates PASS; MedGemma live gate PASS.
+
 ## Pending decisions
 
 - Whether to apply the stashed `phase1-dataset-foundation` test edits (review separately; do not merge blindly).

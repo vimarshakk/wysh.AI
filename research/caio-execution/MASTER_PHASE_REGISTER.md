@@ -3,8 +3,8 @@
 Source of truth for P0–P20 execution status. Maintained per the CAIO master execution workloop (section 11). Updated after each meaningful implementation batch.
 
 Current integration branch: `feat/p0-p8-consolidation`
-Current commit: `5fb136c feat(p9r): implement model-agnostic dynamic registry and capability-based routing` (plus P9R-B/C native training commits)
-Local verification: 535 tests pass; objective gate `PASS_WITH_BOUNDARIES`; all bridge/WyshCare contract gates PASS; MedGemma live gate `PASS` (real inference, no fallback, digest verified).
+Current commit: `4cb3770 feat(p9r-b/c): implement configuration-native training, evaluation, and artifact lifecycle` (plus P12 MLOps reliability operations commits)
+Local verification: 559 tests pass; objective gate `PASS_WITH_BOUNDARIES`; all bridge/WyshCare contract gates PASS; MedGemma live gate `PASS` (real inference, no fallback, digest verified).
 
 ## Phase status summary
 
@@ -25,7 +25,7 @@ Local verification: 535 tests pass; objective gate `PASS_WITH_BOUNDARIES`; all b
 | P9R-C | Unified evaluation & artifact lifecycle | IMPLEMENTED_UNVERIFIED | app/model_evaluation.py, app/training_api.py, tests/test_model_evaluation.py, tests/test_training_api.py | None |
 | P10 | Medical imaging intelligence | IMPLEMENTED_UNVERIFIED | app/imaging.py, app/imaging_research.py, ... | LIDC-IDRI ingestion authorization; trained imaging weights |
 | P11 | WyshCare integration | IMPLEMENTED_UNVERIFIED | app/wyshcare_adapter.py, app/bridge_contracts.py, artifacts/integration | WyshCare repo access; FHIR/DICOM production endpoints |
-| P12 | Reliability, scalability and MLOps | IMPLEMENTED_UNVERIFIED | app/reliability.py, tests/test_reliability.py | None |
+| P12 | Reliability, scalability and MLOps | VERIFIED_ENGINEERING | app/reliability.py, app/ml_ops_benchmark.py, app/ml_ops_lifecycle.py, tests/test_reliability.py, tests/test_ml_ops_benchmark.py, tests/test_ml_ops_lifecycle.py | None |
 | P13 | Independent clinical validation | NOT_STARTED | docs/CLINICAL_READINESS.md | Independent clinician participation |
 | P14 | Regulatory, privacy and AI governance | NOT_STARTED | docs/regulatory/, docs/SECURITY.md | Independent regulatory review |
 | P15 | Wearable and physiological intelligence | NOT_STARTED | None | Approved ECG/PPG datasets; wearable hardware |

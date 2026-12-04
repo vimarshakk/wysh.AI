@@ -2,9 +2,9 @@
   "register_version": 1,
   "generated_at": "2026-12-04T00:00:00Z",
   "integration_branch": "feat/p0-p8-consolidation",
-  "integration_commit": "5fb136c",
+  "integration_commit": "4cb3770",
   "local_verification": {
-    "tests_passed": 535,
+    "tests_passed": 559,
     "objective_gate": "PASS_WITH_BOUNDARIES",
     "bridge_gates": ["wyshcare-ai-bridge-gate PASS", "wyshcare-emulator-lane PASS", "wyshcare-authorization-parity PASS", "worldclass-synthetic-e2e PASS"],
     "medgemma_gate": "PASS (real MedGemma inference, no fallback, digest verified)"
@@ -148,10 +148,10 @@
     {
       "id": "P12",
       "title": "Reliability, scalability and MLOps",
-      "status": "IMPLEMENTED_UNVERIFIED",
+      "status": "VERIFIED_ENGINEERING",
       "dependencies": ["P3", "P8"],
-      "acceptance_criteria": ["model-serving architecture", "resource-aware scheduling", "request queues", "concurrency controls", "rate limiting", "loading/unloading", "safe caching", "distributed tracing", "metrics/observability", "structured logging", "health/readiness probes", "circuit breakers", "failure recovery", "backup/restore", "disaster recovery", "incident response", "load/stress testing", "capacity planning", "benchmark actual throughput/latency/memory/failure rates"],
-      "evidence": ["app/reliability.py", "tests/test_reliability.py", "app/ml_operations.py", "app/ml_governance.py", "tests/test_ml_operations.py", "tests/test_model_readiness.py"],
+      "acceptance_criteria": ["model-serving architecture", "resource-aware scheduling", "request queues", "concurrency controls", "rate limiting", "loading/unloading", "safe caching", "distributed tracing", "metrics/observability", "structured logging", "health/readiness probes", "circuit breakers", "failure recovery", "backup/restore", "disaster recovery", "incident response", "load and stress testing", "capacity planning", "benchmark actual throughput/latency/memory/failure rates"],
+      "evidence": ["app/reliability.py", "app/ml_ops_benchmark.py", "app/ml_ops_lifecycle.py", "app/ml_operations.py", "tests/test_reliability.py", "tests/test_ml_operations.py", "tests/test_ml_ops_benchmark.py", "tests/test_ml_ops_lifecycle.py", "tests/test_model_readiness.py"],
       "blocker": null
     },
     {
