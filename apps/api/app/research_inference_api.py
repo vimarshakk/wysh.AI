@@ -43,6 +43,14 @@ def build_research_inference_router(settings_provider: Callable[[], Settings]) -
             raise HTTPException(status_code=403, detail="Research purpose and role required")
         if req.model_id not in settings.enabled_model_ids:
             raise HTTPException(status_code=403, detail="Fixture adapter disabled")
+        entries = [entry for entry in request.app.state.model_registry.models
+                   if entry.id == req.model_id]
+        if len(entries) != 1:
+            raise HTTPException(status_code=403, detail="Fixture registry policy denied")
+        entry = entries[0]
+        if (not entry.enabled or entry.clinical_approved
+                or entry.provider != "internal" or entry.task != "synthetic_research_fixture"):
+            raise HTTPException(status_code=403, detail="Fixture registry policy denied")
         values = (1, 2, 3)
         digest = sha256(b"fixture-v1:1,2,3").hexdigest()
         request.app.state.audit_sink.append(new_event(
