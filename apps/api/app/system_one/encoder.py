@@ -160,11 +160,9 @@ class SystemOneEncoder:
         Converts typed clinical facts into a bounded numeric embedding vector
         without any neural network. Same input always produces same output.
         """
-        import json as _json
-
         try:
-            facts = _json.loads(facts_json)
-        except _json.JSONDecodeError as exc:
+            facts = json.loads(facts_json)
+        except json.JSONDecodeError as exc:
             raise EncoderError("facts_json is not valid JSON") from exc
 
         # Hash the input for provenance

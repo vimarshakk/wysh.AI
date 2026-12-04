@@ -1,0 +1,59 @@
+name: Imaging research synthetic verification
+on:
+  pull_request:
+    paths:
+      - 'apps/api/app/oncology_research_api.py'
+      - 'apps/api/app/longitudinal_imaging_agent.py'
+      - 'apps/api/app/lesion_measurement.py'
+      - 'apps/api/app/recist_research.py'
+      - 'apps/api/app/imaging_tool_executor.py'
+      - 'apps/api/app/imaging_benchmark_metrics.py'
+      - 'apps/api/app/indian_imaging_finetuning.py'
+      - 'apps/api/app/independent_imaging_validation.py'
+      - 'apps/api/app/imaging_benchmark.py'
+      - 'apps/api/app/lesion_registry_research.py'
+      - 'apps/api/tests/test_oncology_research_*.py'
+      - 'apps/api/tests/test_longitudinal_imaging_agent.py'
+      - 'apps/api/tests/test_imaging_tool_executor.py'
+      - 'apps/api/tests/test_imaging_benchmark_metrics.py'
+      - 'apps/api/tests/test_indian_imaging_validation_gates.py'
+      - 'apps/api/scripts/run_synthetic_imaging_benchmark.py'
+      - '.github/workflows/imaging-research.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-imaging:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install research test dependencies
+        working-directory: apps/api
+        run: pip install -e '.[dev]'
+      - name: Verify security, geometry, clinical gates and registry
+        working-directory: apps/api
+        run: pytest -q tests/test_oncology_research_api.py tests/test_oncology_research_validation.py tests/test_longitudinal_imaging_agent.py tests/test_imaging_tool_executor.py tests/test_imaging_benchmark_metrics.py tests/test_indian_imaging_validation_gates.py
+      - name: Execute deterministic synthetic imaging benchmark
+        working-directory: apps/api
+        run: python scripts/run_synthetic_imaging_benchmark.py --output /tmp/wysh-synthetic-imaging-benchmark.json
+      - name: Assert benchmark remains research only
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path('/tmp/wysh-synthetic-imaging-benchmark.json')
+          d = json.loads(p.read_text())
+          assert d['synthetic_only'] is True
+          assert d['model_executed'] is False
+          assert d['clinical_validation']['status'] == 'BLOCKED'
+          assert d['clinical_use_authorized'] is False
+          assert d['n_cases'] == 3
+          print('Synthetic benchmark verified; GPU and external validation not executed')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-imaging-benchmark-not-clinical
+          path: /tmp/wysh-synthetic-imaging-benchmark.json
+          retention-days: 14

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime  # noqa
-from math import isnan
+from math import isnan, isfinite, exp, log
 from random import Random
 from typing import Any, Iterable
 
@@ -63,7 +63,10 @@ def classification_metrics(labels: Iterable[int], probabilities: Iterable[float]
     if len(ys) < minimum_n:
         return {"status": INSUFFICIENT_SAMPLE, "metric": "classification_metrics", "reason": f"requires at least {minimum_n} observations", "sample_size": len(ys)}
     predicted = [int(p >= threshold) for p in ps]
-    tp = sum(y == 1 and p == 1 for y, p in zip(ys, predicted)); tn = sum(y == 0 and p == 0 for y, p in zip(ys, predicted)); fp = sum(y == 0 and p == 1 for y, p in zip(ys, predicted)); fn = sum(y == 1 and p == 0 for y, p in zip(ys, predicted))
+    tp = sum(y == 1 and p == 1 for y, p in zip(ys, predicted))
+    tn = sum(y == 0 and p == 0 for y, p in zip(ys, predicted))
+    fp = sum(y == 0 and p == 1 for y, p in zip(ys, predicted))
+    fn = sum(y == 1 and p == 0 for y, p in zip(ys, predicted))
     return {"status": "VALID", "sensitivity": tp / (tp + fn) if tp + fn else None, "specificity": tn / (tn + fp) if tn + fp else None, "ppv": tp / (tp + fp) if tp + fp else None, "npv": tn / (tn + fn) if tn + fn else None, "sample_size": len(ys), "positive_count": sum(ys), "negative_count": len(ys) - sum(ys)}
 
 
@@ -81,10 +84,21 @@ def auroc(labels: Iterable[int], probabilities: Iterable[float]) -> EvaluationRe
     bad = _ready("auroc", ys, 30) if len(ys) == len(ps) else _insufficient("auroc", ys, "labels and probabilities must be aligned")
     if bad:
         return bad
-    positives = [p for y, p in zip(ys, ps) if y == 1]
-    negatives = [p for y, p in zip(ys, ps) if y == 0]
-    wins = sum(1 if p > n else 0.5 if p == n else 0 for p in positives for n in negatives)
-    return EvaluationResult("PASS", "auroc", wins / (len(positives) * len(negatives)), sample_size=len(ys), positive_count=len(positives), negative_count=len(negatives))
+    positives, negatives = _counts(ys)
+    ordered = sorted(zip(ps, ys))
+    wins = 0.0
+    negatives_seen = 0
+    start = 0
+    while start < len(ordered):
+        end = start + 1
+        while end < len(ordered) and ordered[end][0] == ordered[start][0]:
+            end += 1
+        positive_ties = sum(y for _, y in ordered[start:end])
+        negative_ties = end - start - positive_ties
+        wins += positive_ties * (negatives_seen + 0.5 * negative_ties)
+        negatives_seen += negative_ties
+        start = end
+    return EvaluationResult("PASS", "auroc", wins / (positives * negatives), sample_size=len(ys), positive_count=positives, negative_count=negatives)
 
 
 def auprc(labels: Iterable[int], probabilities: Iterable[float]) -> EvaluationResult:
@@ -96,13 +110,15 @@ def auprc(labels: Iterable[int], probabilities: Iterable[float]) -> EvaluationRe
     order = sorted(range(len(ys)), key=lambda i: ps[i], reverse=True)
     tp = 0
     area = 0.0
-    previous_recall = 0.0
-    for rank, index in enumerate(order, start=1):
-        if ys[index]:
-            tp += 1
-            recall = tp / positives
-            area += (recall - previous_recall) * (tp / rank)
-            previous_recall = recall
+    rank = 0
+    while rank < len(order):
+        end = rank + 1
+        while end < len(order) and ps[order[end]] == ps[order[rank]]:
+            end += 1
+        added = sum(ys[i] for i in order[rank:end])
+        tp += added
+        area += (added / positives) * (tp / end)
+        rank = end
     return EvaluationResult("PASS", "auprc", area, sample_size=len(ys), positive_count=positives, negative_count=len(ys) - positives)
 
 
@@ -121,6 +137,8 @@ def calibration(labels: Iterable[int], probabilities: Iterable[float], bins: int
 
 def bootstrap_ci(labels: Iterable[int], probabilities: Iterable[float], metric: str = "auroc", *, seed: int = 20261024, replicates: int = 200) -> dict[str, Any]:
     ys, ps = list(labels), list(probabilities)
+    if metric not in {"auroc", "auprc"} or len(ys) != len(ps) or any(y not in (0, 1) for y in ys) or any(not 0 <= p <= 1 for p in ps) or not 20 <= replicates <= 2000:
+        return {"status": "INVALID_DATA", "reason": "Invalid bootstrap inputs"}
     if len(ys) < 30 or sum(ys) < 5 or len(ys) - sum(ys) < 5:
         return {"status": INSUFFICIENT_SAMPLE, "metric": f"{metric}_bootstrap_ci", "reason": "requires n>=30 and at least five observations in each class", "sample_size": len(ys)}
     scorer = auroc if metric == "auroc" else auprc
@@ -139,6 +157,8 @@ def bootstrap_ci(labels: Iterable[int], probabilities: Iterable[float], metric: 
 
 def subgroup_evaluation(rows: Iterable[dict[str, Any]], labels: Iterable[int], probabilities: Iterable[float], subgroup_key: str, *, minimum_n: int = 10) -> dict[str, Any]:
     rows, ys, ps = list(rows), list(labels), list(probabilities)
+    if len(rows) != len(ys) or len(ys) != len(ps) or any(y not in (0, 1) for y in ys) or any(not 0 <= p <= 1 for p in ps):
+        return {"status": "INVALID_DATA", "reason": "Invalid subgroup inputs"}
     groups: dict[str, list[int]] = {}
     for index, row in enumerate(rows):
         groups.setdefault(str(row.get(subgroup_key, "MISSING")), []).append(index)
@@ -175,3 +195,77 @@ def evaluation_readiness(*, labels: Iterable[int], probabilities: Iterable[float
     subgroup_status = "READY" if subgroup_counts and min(subgroup_counts.values()) >= minimum_per_class else INSUFFICIENT_SAMPLE
     uncertainty = {"status": "READY" if ps else INSUFFICIENT_SAMPLE, "range": [min(ps), max(ps)] if ps else None, "mean_probability": sum(ps) / len(ps) if ps else None}
     return {"sample_adequacy": {"status": sample_status, "sample_size": len(ys), "positive_count": positives, "negative_count": negatives, "minimum_n": minimum_n, "minimum_per_class": minimum_per_class}, "alignment": "PASS" if aligned else "FAIL", "subgroup_adequacy": {"status": subgroup_status, "counts": subgroup_counts}, "uncertainty_contract": uncertainty, "external_validation_readiness": "READY_ONLY_AFTER_INDEPENDENT_DATASET_AND_RIGHTS_REVIEW"}
+
+
+def reliability_report(labels, probabilities):
+    """Descriptive calibration bins and confusion counts, not calibration fitting."""
+    ys, ps = list(labels), list(probabilities)
+    if not ys or len(ys) != len(ps) or any(y not in (0, 1) for y in ys) or any(not 0 <= p <= 1 for p in ps):
+        raise ValueError("Invalid evaluation observations")
+    bins = [[] for _ in range(10)]
+    for y, p in zip(ys, ps):
+        bins[min(9, int(p * 10))].append((y, p))
+    reliability = [{"bin": i, "n": len(b), "observed": sum(y for y, _ in b) / len(b),
+                    "predicted": sum(p for _, p in b) / len(b)} for i, b in enumerate(bins) if b]
+    tp = sum(y == 1 and p >= 0.5 for y, p in zip(ys, ps))
+    tn = sum(y == 0 and p < 0.5 for y, p in zip(ys, ps))
+    return {"reliability": reliability,
+            "ece": sum(b["n"] * abs(b["observed"] - b["predicted"]) for b in reliability) / len(ys),
+            "confusion": {"tp": tp, "tn": tn, "fp": len(ys) - sum(ys) - tn, "fn": sum(ys) - tp},
+            "calibration_status": "NOT_CALIBRATED", "clinical_use_authorized": False}
+
+
+def research_abstention(rows, means, scales):
+    """Training-standardized heuristic, not a validated uncertainty estimate."""
+    if not means or len(means) != len(scales) or any(not isfinite(s) or s <= 0 for s in scales):
+        raise ValueError("Invalid training scales")
+    if any(not isfinite(m) for m in means):
+        raise ValueError("Invalid training means")
+    total = accepted = errors = shifted = ambiguous = 0
+    for x, p, y in rows:
+        if len(x) != len(means) or not all(isfinite(v) for v in x) or not 0 <= p <= 1 or y not in (0, 1):
+            raise ValueError("Invalid evaluation observation")
+        total += 1
+        ood = any(abs((v - m) / s) > 4 for v, m, s in zip(x, means, scales))
+        uncertain = 0.4 <= p <= 0.6
+        shifted += ood
+        ambiguous += uncertain
+        if not ood and not uncertain:
+            accepted += 1
+            errors += (p >= 0.5) != bool(y)
+    return {"n": total, "ood_flagged": shifted, "ambiguous": ambiguous, "accepted": accepted,
+            "coverage": accepted / total if total else None, "selective_error": errors / accepted if accepted else None,
+            "z_limit": 4, "ambiguity_interval": [0.4, 0.6], "clinical_use_authorized": False}
+
+
+def fit_research_calibrator(labels, probabilities):
+    """Fit regularized sigmoid calibration on validation predictions only."""
+    ys, ps = list(labels), list(probabilities)
+    if len(ys) != len(ps) or any(y not in (0, 1) for y in ys) or any(not 0 <= p <= 1 for p in ps):
+        raise ValueError("Invalid calibration inputs")
+    if len(ys) < 100 or min(sum(ys), len(ys) - sum(ys)) < 20:
+        return {"status": INSUFFICIENT_SAMPLE, "clinical_use_authorized": False}
+    logits = [log(max(1e-6, min(1 - 1e-6, p)) / (1 - max(1e-6, min(1 - 1e-6, p)))) for p in ps]
+    intercept, slope = 0.0, 1.0
+    for _ in range(500):
+        errors = [1 / (1 + exp(-max(-40, min(40, intercept + slope * x)))) - y for x, y in zip(logits, ys)]
+        intercept -= 0.01 * sum(errors) / len(ys)
+        slope -= 0.01 * (sum(e * x for e, x in zip(errors, logits)) / len(ys) + 0.01 * (slope - 1))
+    return {"status": "RESEARCH_FITTED", "intercept": intercept, "slope": slope,
+            "fit_n": len(ys), "clinical_use_authorized": False}
+
+
+def apply_research_calibrator(probabilities, fitted):
+    """Apply frozen validation-fit parameters without accessing test labels."""
+    if fitted.get("status") != "RESEARCH_FITTED" or fitted.get("clinical_use_authorized") is not False:
+        raise ValueError("Calibration fit unavailable")
+    intercept, slope = fitted["intercept"], fitted["slope"]
+    if not isfinite(intercept) or not isfinite(slope):
+        raise ValueError("Invalid calibration parameters")
+    result = []
+    for p in probabilities:
+        if not 0 <= p <= 1:
+            raise ValueError("Invalid probability")
+        p = max(1e-6, min(1 - 1e-6, p))
+        result.append(1 / (1 + exp(-max(-40, min(40, intercept + slope * log(p / (1 - p)))))))
+    return result

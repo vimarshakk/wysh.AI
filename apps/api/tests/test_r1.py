@@ -349,6 +349,16 @@ def test_evidence_and_provenance_are_typed_and_redacted():
     assert app.state.audit_sink.events[0].subject.startswith("audit-")
 
 
+@pytest.mark.parametrize("field,value", [("source_id", "MRN-123456"), ("locator", "john@example.com")])
+def test_evidence_rejects_identifier_like_references(field, value):
+    from pydantic import ValidationError
+    from app.decision import EvidenceReference
+
+    payload = {"source_id": "synthetic-workflow-1", "source_type": "workflow", "recorded_at": "2026-01-01T00:00:00Z", field: value}
+    with pytest.raises(ValidationError, match="non-identifying"):
+        EvidenceReference(**payload)
+
+
 def test_non_abstaining_output_without_evidence_is_forced_to_abstain():
     from app.decision import DecisionRequest, validate_output
 

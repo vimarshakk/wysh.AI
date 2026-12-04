@@ -1,0 +1,54 @@
+{
+  "schema_version": "wysh-imaging-benchmark-v1",
+  "status": "NOT_RUN",
+  "clinical_use_authorized": false,
+  "candidates": [
+    "VoxTell",
+    "nnInteractive",
+    "uniGradICON",
+    "LongiTrack",
+    "TotalSegmentator"
+  ],
+  "datasets": [
+    "DeepLesion",
+    "LIDC-IDRI",
+    "Medical Segmentation Decathlon",
+    "KiTS",
+    "TCIA",
+    "AIKosh"
+  ],
+  "license_status": "UNVERIFIED_BLOCKED",
+  "metrics": {
+    "detection": [
+      "lesion sensitivity",
+      "F1",
+      "false positives per scan"
+    ],
+    "segmentation": [
+      "Dice",
+      "HD95"
+    ],
+    "registration": [
+      "target registration error"
+    ],
+    "tracking": [
+      "lesion matching accuracy"
+    ],
+    "measurement": [
+      "absolute diameter error mm"
+    ],
+    "response": [
+      "agreement",
+      "missed progression"
+    ]
+  },
+  "protocol": [
+    "verify dataset and checkpoint rights",
+    "freeze patient-level splits",
+    "pin code and checkpoint digests",
+    "benchmark upstream models without tuning",
+    "record subgroup and scanner results",
+    "hold out independent Indian clinical cohort",
+    "fine-tune only after documented baseline and governance approval"
+  ]
+}

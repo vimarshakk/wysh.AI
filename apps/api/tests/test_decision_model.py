@@ -41,6 +41,18 @@ def test_threshold_inference_present_below_threshold_reviews() -> None:
     assert confidence == 0.6
 
 
+def test_threshold_inference_prioritizes_escalation_over_review() -> None:
+    model = SystemOneDecisionModel()
+    vector = extract([
+        ClinicalFact(source_id="obs-1", source_type="observation", metric="hba1c_percent", value=9.5, recorded_at="2026-01-01T00:00:00Z"),
+    ])
+    action, confidence, reason, path = model.predict("wysh.synthetic.diabetes.review.v1", "diabetes", vector)
+    assert action == "escalate"
+    assert confidence == 1.0
+    assert "escalation threshold" in (reason or "")
+    assert path == "threshold_rules"
+
+
 def test_unknown_model_raises() -> None:
     model = SystemOneDecisionModel()
     vector = extract(_facts_for_diabetes())

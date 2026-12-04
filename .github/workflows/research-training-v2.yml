@@ -1,0 +1,115 @@
+name: Research training verification v2
+on:
+  push:
+    branches: ['feat/p0-p8-consolidation']
+    paths:
+      - 'apps/api/app/research_evaluation.py'
+      - 'apps/api/scripts/train_supervised_baseline_v2.py'
+      - 'apps/api/scripts/generate_p7_synthetic_cohorts.py'
+      - 'apps/api/scripts/evaluate_p7_cohorts.py'
+      - 'apps/api/tests/test_p7_statistical_stress.py'
+      - 'apps/api/tests/test_p7_research_diagnostics.py'
+      - '.github/workflows/research-training-v2.yml'
+  pull_request:
+    paths:
+      - 'apps/api/scripts/train_supervised_baseline_v2.py'
+      - 'apps/api/scripts/generate_p7_synthetic_cohorts.py'
+      - 'apps/api/scripts/evaluate_p7_cohorts.py'
+      - 'apps/api/tests/test_p7_statistical_stress.py'
+      - 'apps/api/tests/test_supervised_baseline_v2.py'
+      - 'apps/api/app/ml_governance.py'
+      - 'apps/api/app/research_evaluation.py'
+      - 'apps/api/tests/test_p7_research_diagnostics.py'
+      - 'research/datasets/**'
+      - '.github/workflows/research-training-v2.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install research dependencies
+        working-directory: apps/api
+        run: pip install -e '.[dev]'
+      - name: Run supervised baseline isolated tests
+        working-directory: apps/api
+        run: pytest -q tests/test_supervised_baseline_v2.py tests/test_p7_research_diagnostics.py tests/test_p7_statistical_stress.py
+      - name: Execute governed synthetic baseline for three indications
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/wysh-research-v2
+          for model in diabetes hypertension ckd; do
+            python apps/api/scripts/train_supervised_baseline_v2.py "$model" --output "/tmp/wysh-research-v2/$model.json"
+          done
+      - name: Verify evidence flags and provenance
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          results = [json.loads(p.read_text()) for p in sorted(Path('/tmp/wysh-research-v2').glob('*.json'))]
+          assert len(results) == 3
+          assert {r['indication'] for r in results} == {'diabetes','hypertension','ckd'}
+          for r in results:
+              assert r['synthetic_only'] and not r['clinical_use_authorized']
+              assert r['evidence_status'] == 'INSUFFICIENT_SAMPLE'
+              assert r['calibration_status'] == 'NOT_CALIBRATED'
+              assert len(r['dataset_sha256']) == len(r['registry_sha256']) == len(r['provenance_hash']) == 64
+              assert r['train_count'] > 0 and r['test']['n'] > 0
+              for partition in ('validation', 'test'):
+                  metrics = r[partition]
+                  assert 0 <= metrics['reliability']['ece'] <= 1
+                  assert sum(metrics['reliability']['confusion'].values()) == metrics['n']
+                  assert 0 <= metrics['abstention']['coverage'] <= 1
+                  assert metrics['abstention']['clinical_use_authorized'] is False
+                  assert metrics['auroc_ci']['status'] in ('PASS', 'INSUFFICIENT_SAMPLE')
+                  assert 'age_subgroups' in metrics
+              calibration = r['calibration_evidence']
+              assert calibration['fit_partition'] == 'validation'
+              assert calibration['evaluation_partition'] == 'test'
+              assert calibration['fit']['clinical_use_authorized'] is False
+              assert calibration['fit']['status'] in ('RESEARCH_FITTED', 'INSUFFICIENT_SAMPLE')
+              if calibration['fit']['status'] == 'RESEARCH_FITTED':
+                  assert 0 <= calibration['calibrated_brier'] <= 1
+          print("Three synthetic research artifacts verified; clinical evidence remains blocked")
+          PY
+      - name: Preserve research-only artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wysh-supervised-synthetic-research-v2
+          path: /tmp/wysh-research-v2/*.json
+          retention-days: 14
+      - name: Generate and evaluate expanded synthetic cohorts
+        env:
+          PYTHONPATH: apps/api
+        run: |
+          set -euo pipefail
+          python apps/api/scripts/generate_p7_synthetic_cohorts.py --output /tmp/wysh-p7-cohorts
+          python apps/api/scripts/evaluate_p7_cohorts.py --input /tmp/wysh-p7-cohorts --output /tmp/wysh-p7-reports
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          reports = list(Path('/tmp/wysh-p7-reports').glob('*.json'))
+          assert len(reports) == 3
+          for path in reports:
+              r = json.loads(path.read_text())
+              assert r['train_count'] == 6000
+              assert r['validation']['n'] == r['test']['n'] == 2000
+              assert r['synthetic_only'] and not r['clinical_use_authorized']
+              assert r['calibration_evidence']['fit']['status'] == 'RESEARCH_FITTED'
+              assert r['test']['auroc_ci']['status'] == 'PASS'
+              assert 0 <= r['test']['abstention']['coverage'] <= 1
+          PY
+      - name: Preserve expanded cohort evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: wysh-p7-expanded-synthetic-evidence
+          path: |
+            /tmp/wysh-p7-cohorts/manifest.json
+            /tmp/wysh-p7-reports/*.json
+          retention-days: 14

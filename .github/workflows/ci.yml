@@ -2,7 +2,6 @@ name: Wysh.AI CI
 
 on:
   push:
-    branches: [ master ]
   pull_request:
     branches: [ master ]
 
@@ -33,6 +32,10 @@ jobs:
         run: |
           cd apps/cql-runtime
           npm install
+      - name: Install clinical console dependencies
+        run: |
+          cd apps/clinical-console
+          npm ci
       - name: Run Python tests
         run: |
           cd apps/api
@@ -42,17 +45,53 @@ jobs:
         run: |
           cd apps/cql-runtime
           npm test
+      - name: Regenerate synthetic integration evidence
+        working-directory: apps/api
+        run: |
+          source .venv/bin/activate
+          python scripts/run_bridge_contract_gate.py
+          python scripts/run_wyshcare_emulator_lane.py
+          python scripts/run_wyshcare_authorization_parity_gate.py
+          python scripts/run_worldclass_synthetic_e2e.py
+      - name: Probe local MedGemma availability without fallback
+        working-directory: apps/api
+        run: |
+          source .venv/bin/activate
+          rc=0
+          python scripts/run_r7d_live_medgemma_gate.py || rc=$?
+          if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then
+            exit "$rc"
+          fi
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path('../../artifacts/r7-test-evidence/r7d-live-medgemma-gate.json').read_text())
+          assert report['status'] in ('PASS', 'BLOCKED')
+          assert report['synthetic_only'] is True
+          assert report['fallback_used'] is False
+          PY
       - name: Run objective gate
         run: |
           cd apps/api
           source .venv/bin/activate
           python scripts/run_objective_gate.py
 
+      - name: Preserve objective and integration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: objective-gate-evidence
+          path: |
+            artifacts/objective-gate/objective-gate.json
+            artifacts/integration/*.json
+            artifacts/r7-test-evidence/r7d-live-medgemma-gate.json
+          retention-days: 14
+
   lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Python ${{ matrix.python-version }}
+      - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"

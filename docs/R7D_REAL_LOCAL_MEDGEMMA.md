@@ -19,8 +19,12 @@ Deterministic calculations and CQL results remain separate structured fields. Mo
 Run the live gate from `apps/api`:
 
 ```sh
-MEDGEMMA_MODEL=medgemma:latest ./.venv/bin/python scripts/run_r7d_live_medgemma_gate.py
+MEDGEMMA_MODEL=medgemma:<approved-tag> \
+MEDGEMMA_EXPECTED_DIGEST=sha256:<independently-approved-64-hex-digest> \
+./.venv/bin/python scripts/run_r7d_live_medgemma_gate.py
 ```
+
+Replace the placeholders with an independently reviewed local model identity and digest. Do not derive the expected digest solely from the runtime being tested. Inventory verification before and after inference is not cryptographic attestation of loaded weights. Missing or mismatched identity blocks acceptance.
 
 The gate uses a bounded 60-second local provider timeout and zero retries so cold-start latency does not multiply model load. It writes sanitized evidence to `artifacts/r7-test-evidence/r7d-live-medgemma-gate.json`. If the local runtime or requested model is absent, it records `BLOCKED` and exits with status 2. That is an honest connectivity result, not a passing substitute.
 
