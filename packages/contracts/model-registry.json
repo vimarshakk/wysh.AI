@@ -2,6 +2,7 @@
   "schema_version": "1.0",
   "default_mode": "disabled",
   "models": [
+    {"id":"synthetic-arithmetic-v1","provider":"internal","task":"synthetic_research_fixture","enabled":true,"clinical_approved":false},
     {"id":"deterministic-dev-stub-v0","provider":"internal","task":"synthetic_snapshot","enabled":true,"clinical_approved":false},
     {"id":"gemini-2.5-flash","provider":"google","task":"structured_workflow_decision","enabled":false,"clinical_approved":false},
     {"id":"medgemma:4b","provider":"self_hosted","task":"medical_text","enabled":false,"clinical_approved":false},
