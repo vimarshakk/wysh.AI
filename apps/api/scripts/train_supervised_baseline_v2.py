@@ -63,19 +63,21 @@ def train(rows, indication, seed=20261101, *, governed_splits=None):
                 grad[i] += err*z[i]
         w = [a - 0.05 * (g / len(fit) + (0.01 * a if i else 0)) for i, (a, g) in enumerate(zip(w, grad))]
     def evaluate(part):
-        from app.research_evaluation import reliability_report, research_abstention, bootstrap_ci, subgroup_evaluation
+        from app.research_evaluation import reliability_report, research_abstention, bootstrap_ci, subgroup_evaluation, auroc
         pairs = [(sigmoid(sum(a*b for a,b in zip(w,transform(x)))),y) for x,y in part]
         pos = [p for p,y in pairs if y]
         neg = [p for p,y in pairs if not y]
+        ranked = auroc([y for _, y in pairs], [p for p, _ in pairs])
+        prevalence = sum(y for _, y in fit) / len(fit)
         return {"reliability": reliability_report([y for _, y in pairs], [p for p, _ in pairs]),
                 "abstention": research_abstention([(x, p, y) for (x, y), (p, _) in zip(part, pairs)], means, scales),
                 "auroc_ci": bootstrap_ci([y for _, y in pairs], [p for p, _ in pairs]),
                 "age_subgroups": subgroup_evaluation([{"age_band": "under_65" if x[2] < 65 else "65_plus"} for x, _ in part], [y for _, y in pairs], [p for p, _ in pairs], "age_band", minimum_n=30),
                 "n":len(pairs), "accuracy":sum((p >= 0.5) == bool(y) for p,y in pairs)/len(pairs),
                 "brier":sum((p-y)**2 for p,y in pairs)/len(pairs),
-                "auroc":sum((a > b)+0.5*(a == b) for a in pos for b in neg)/(len(pos)*len(neg)),
+                "auroc":ranked.value if ranked.status == "PASS" else sum((a > b)+0.5*(a == b) for a in pos for b in neg)/(len(pos)*len(neg)),
                 "prevalence":len(pos)/len(pairs),
-                "constant_baseline_brier":sum((sum(y for _,y in fit)/len(fit)-y)**2 for _,y in pairs)/len(pairs)}
+                "constant_baseline_brier":sum((prevalence-y)**2 for _,y in pairs)/len(pairs)}
     from app.research_evaluation import fit_research_calibrator, apply_research_calibrator, reliability_report
     validation_predictions = [sigmoid(sum(a*b for a,b in zip(w,transform(x)))) for x, _ in val]
     fitted = fit_research_calibrator([y for _, y in val], validation_predictions)
