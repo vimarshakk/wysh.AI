@@ -166,6 +166,8 @@ class TrainingEngine:
 
     def submit(self, config: TrainingConfig, *, actor: str | None = None) -> str:
         """Queue a training run. Returns the run id."""
+        if not self._synthetic_only or config.deployment.get("clinical_use_enabled", False) is not False:
+            raise ValueError("training is restricted to synthetic research without clinical authorization")
         with self._lock:
             run_id = f"trn_{uuid.uuid4().hex[:12]}"
             run = ExperimentRun(
@@ -347,7 +349,7 @@ class TrainingEngine:
                 "registry_sha256": registry_sha256,
                 "metrics": metrics,
                 "checkpoint": checkpoint,
-                "clinical_use_authorized": bool(config.deployment.get("clinical_use_enabled", False)),
+                "clinical_use_authorized": False,
             }
         )
         self._experiment_tracker.record(
