@@ -178,3 +178,45 @@ def evaluation_readiness(*, labels: Iterable[int], probabilities: Iterable[float
     subgroup_status = "READY" if subgroup_counts and min(subgroup_counts.values()) >= minimum_per_class else INSUFFICIENT_SAMPLE
     uncertainty = {"status": "READY" if ps else INSUFFICIENT_SAMPLE, "range": [min(ps), max(ps)] if ps else None, "mean_probability": sum(ps) / len(ps) if ps else None}
     return {"sample_adequacy": {"status": sample_status, "sample_size": len(ys), "positive_count": positives, "negative_count": negatives, "minimum_n": minimum_n, "minimum_per_class": minimum_per_class}, "alignment": "PASS" if aligned else "FAIL", "subgroup_adequacy": {"status": subgroup_status, "counts": subgroup_counts}, "uncertainty_contract": uncertainty, "external_validation_readiness": "READY_ONLY_AFTER_INDEPENDENT_DATASET_AND_RIGHTS_REVIEW"}
+
+
+def reliability_report(labels, probabilities):
+    """Descriptive calibration bins and confusion counts, not calibration fitting."""
+    ys, ps = list(labels), list(probabilities)
+    if not ys or len(ys) != len(ps) or any(y not in (0, 1) for y in ys) or any(not 0 <= p <= 1 for p in ps):
+        raise ValueError("Invalid evaluation observations")
+    bins = [[] for _ in range(10)]
+    for y, p in zip(ys, ps):
+        bins[min(9, int(p * 10))].append((y, p))
+    reliability = [{"bin": i, "n": len(b), "observed": sum(y for y, _ in b) / len(b),
+                    "predicted": sum(p for _, p in b) / len(b)} for i, b in enumerate(bins) if b]
+    tp = sum(y == 1 and p >= 0.5 for y, p in zip(ys, ps))
+    tn = sum(y == 0 and p < 0.5 for y, p in zip(ys, ps))
+    return {"reliability": reliability,
+            "ece": sum(b["n"] * abs(b["observed"] - b["predicted"]) for b in reliability) / len(ys),
+            "confusion": {"tp": tp, "tn": tn, "fp": len(ys) - sum(ys) - tn, "fn": sum(ys) - tp},
+            "calibration_status": "NOT_CALIBRATED", "clinical_use_authorized": False}
+
+
+def research_abstention(rows, means, scales):
+    """Training-standardized heuristic, not a validated uncertainty estimate."""
+    from math import isfinite
+    if not means or len(means) != len(scales) or any(not isfinite(s) or s <= 0 for s in scales):
+        raise ValueError("Invalid training scales")
+    if any(not isfinite(m) for m in means):
+        raise ValueError("Invalid training means")
+    total = accepted = errors = shifted = ambiguous = 0
+    for x, p, y in rows:
+        if len(x) != len(means) or not all(isfinite(v) for v in x) or not 0 <= p <= 1 or y not in (0, 1):
+            raise ValueError("Invalid evaluation observation")
+        total += 1
+        ood = any(abs((v - m) / s) > 4 for v, m, s in zip(x, means, scales))
+        uncertain = 0.4 <= p <= 0.6
+        shifted += ood
+        ambiguous += uncertain
+        if not ood and not uncertain:
+            accepted += 1
+            errors += (p >= 0.5) != bool(y)
+    return {"n": total, "ood_flagged": shifted, "ambiguous": ambiguous, "accepted": accepted,
+            "coverage": accepted / total if total else None, "selective_error": errors / accepted if accepted else None,
+            "z_limit": 4, "ambiguity_interval": [0.4, 0.6], "clinical_use_authorized": False}
