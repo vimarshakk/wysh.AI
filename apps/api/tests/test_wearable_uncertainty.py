@@ -18,17 +18,17 @@ def fixture():
     ("wsqi",None,"quality_unavailable_or_zero"),
 ])
 def test_abstention(field,value,reason):
-    p=fixture()
-    p["features"][field]=value
-    result=assess_wearable(p,"wearable_descriptive")
-    assert result["status"]=="ABSTAIN"
+    p = fixture()
+    p["features"][field] = value
+    result = assess_wearable(p,"wearable_descriptive")
+    assert result["status"] == "ABSTAIN"
     assert reason in result["reasons"]
     assert result["summary"] is None
     assert result["diagnosticConfidence"] is None
 
 def test_descriptive_only():
-    result=assess_wearable(fixture(),"wearable_descriptive")
-    assert result["status"]=="DESCRIPTIVE_ONLY"
+    result = assess_wearable(fixture(),"wearable_descriptive")
+    assert result["status"] == "DESCRIPTIVE_ONLY"
     assert result["modelExecuted"] is False
     assert result["clinicalUse"] is False
     assert result["remoteInferenceAllowed"] is False
